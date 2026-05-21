@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Milestone Changes vs. Proposal — Cost-Aware Routing for Code Generation</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --fg: #1a1a1a;
+    --muted: #5b5b5b;
+    --rule: #e3e0d8;
+    --accent: #7a1f1f;
+    --accent-soft: #f3eae6;
+    --kept: #2d6a3e;
+    --kept-soft: #eaf3ec;
+    --flag: #7a1f1f;
+    --flag-soft: #f7ecec;
+    --refine: #7a5d1f;
+    --refine-soft: #f7f1e3;
+    --exec: #1f4a7a;
+    --exec-soft: #e8eef7;
+    --code-bg: #f1eee7;
+  }
+  html { background: var(--bg); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Charter", "Iowan Old Style", Georgia, serif;
+    color: var(--fg);
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 28px 96px;
+    line-height: 1.55;
+    font-size: 16.5px;
+  }
+  header { margin-bottom: 32px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header .sub { color: var(--muted); font-size: 14.5px; }
+  h2 {
+    font-size: 19px;
+    margin: 40px 0 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--rule);
+    letter-spacing: -0.005em;
+  }
+  h3 { font-size: 16.5px; margin: 0 0 6px; }
+  p, ul, ol { margin: 0 0 12px; }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  code, kbd {
+    background: var(--code-bg);
+    font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  blockquote {
+    margin: 12px 0;
+    padding: 12px 16px;
+    background: var(--accent-soft);
+    border-left: 3px solid var(--accent);
+    font-style: italic;
+    color: #2a2a2a;
+  }
+  .pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 10px;
+    vertical-align: 2px;
+    margin-right: 8px;
+  }
+  .pill.kept { background: var(--kept-soft); color: var(--kept); }
+  .pill.flag { background: var(--flag-soft); color: var(--flag); }
+  .pill.refine { background: var(--refine-soft); color: var(--refine); }
+  .pill.exec { background: var(--exec-soft); color: var(--exec); }
+
+  .card {
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 16px 18px;
+    margin: 0 0 14px;
+    background: #fff;
+  }
+  .card.flag { border-left: 4px solid var(--flag); }
+  .card.refine { border-left: 4px solid var(--refine); }
+  .card.exec { border-left: 4px solid var(--exec); }
+  .card.kept { border-left: 4px solid var(--kept); }
+
+  .card h3 { display: flex; align-items: baseline; }
+  .card h3 .n {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 13px;
+    margin-right: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 6px 14px;
+    margin-top: 8px;
+    font-size: 15.5px;
+  }
+  .row .k {
+    color: var(--muted);
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding-top: 2px;
+  }
+  .row .v { color: #1a1a1a; }
+  .reason {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--rule);
+    font-size: 15px;
+  }
+  .reason .label {
+    color: var(--muted);
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  footer {
+    margin-top: 56px;
+    padding-top: 18px;
+    border-top: 1px solid var(--rule);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  @media print {
+    body { font-size: 11pt; max-width: none; padding: 0.5in; }
+    .card { break-inside: avoid; }
+    h2 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Milestone Changes vs. Approved Proposal</h1>
+  <div class="sub">
+    Project: <em>Cost-Aware Contextual Bandit Routing for Code Generation</em> &nbsp;·&nbsp;
+    Mauricio Berlanga (<code>mberlanga@stanford.edu</code>) &nbsp;·&nbsp;
+    Generated 2026-05-21 for milestone due 2026-05-22.
+  </div>
+  <p style="margin-top:18px;">
+    This report compares the execution plan in <code>milestone_plan.md</code> against the approved
+    proposal (<code>cs224r_project_proposal.pdf</code>). Items are grouped by how they should be treated
+    in the one-page milestone writeup: <span class="pill kept">Unchanged</span>
+    <span class="pill flag">Flag in §"Changes to hypothesis"</span>
+    <span class="pill refine">Refinement (don't flag)</span>
+    <span class="pill exec">Execution-level (invisible to report)</span>.
+    Each non-trivial change includes the reasoning behind it.
+  </p>
+</header>
+
+<!-- ====================================================== -->
+<h2>1. What stayed the same <span class="pill kept">Unchanged</span></h2>
+
+<div class="card kept">
+  <p>These commitments from the proposal are preserved verbatim. If your milestone says nothing about them, nothing is inaccurate.</p>
+  <ul>
+    <li><strong>Problem framing.</strong> Cost-aware routing for code generation, formulated as a contextual bandit; one routing decision → immediate verifier reward.</li>
+    <li><strong>Reward.</strong> <code>R = test_score − λ · cost</code> (proposal eq. 1).</li>
+    <li><strong>Methods.</strong> Supervised oracle-imitation router <em>and</em> REINFORCE-style contextual bandit (proposal eq. 2).</li>
+    <li><strong>Primary dataset.</strong> MBPP (sanitized variant).</li>
+    <li><strong>Baselines.</strong> Always-cheap, always-expensive, random at matched expensive-call rate, prompt/feature heuristic, oracle.</li>
+    <li><strong>Headline evaluation.</strong> Cost-vs-pass-rate Pareto curve on held-out tasks.</li>
+    <li><strong>Solo project, AI tools disclosure.</strong></li>
+  </ul>
+</div>
+
+<!-- ====================================================== -->
+<h2>2. Deltas to flag in §"Changes to hypothesis or objective" <span class="pill flag">Flag</span></h2>
+
+<p>
+  The milestone explicitly asks whether the hypothesis or objective has changed. These five
+  items are honest departures from the text of the proposal and should be surfaced — briefly —
+  so your mentor sees them on the record.
+</p>
+
+<!-- 1 -->
+<div class="card flag">
+  <h3><span class="n">2.1</span> Binary action space → multi-action routing</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v"><code>a ∈ {cheap, expensive}</code> — explicit binary action space.</div>
+    <div class="k">New plan</div>
+    <div class="v">Post-milestone: <code>a ∈ {1.5B, 7B, 32B}</code> and/or a fourth action <code>cheap-then-maybe-escalate</code>.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    With a 4090 + DGX Spark, running three local coder models is essentially free, so the
+    binding constraint is no longer compute — it's research interest. Binary routing with a
+    strong API expensive model tends to collapse to a thresholdable heuristic ("escalate on
+    long / hard-looking prompts"), at which point REINFORCE has little to learn over a one-line
+    rule and the contribution feels thin. Three actions force a non-trivial cost-quality
+    decision (when is the mid-tier preferable to either extreme?), give the bandit a richer
+    learning signal, and match how real LLM routing systems (RouteLLM, LLM-Bandit) are
+    actually deployed. The rubric specifically rewards "non-trivial adaptation to a new
+    application domain," and this is where the non-triviality lives.
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="card flag">
+  <h3><span class="n">2.2</span> "Cheap-first routing" promoted from optional extension to main experiment</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">Listed as <em>"a possible extension, if time allows"</em> (final paragraph of §3).</div>
+    <div class="k">New plan</div>
+    <div class="v">A planned headline result of the final report; included as a first-class action in the expanded action space.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Cheap-first routing is qualitatively different from prompt-only routing because it lets
+    the router condition on a noisy realization of the cheap model's success — specifically,
+    the cheap model's pass rate on the <em>visible</em> MBPP tests, which is by far the
+    highest-information feature available. It also models how real coding agents actually
+    behave (try cheap, then escalate). Methodologically, it's the only setting in which the
+    feature <code>cheap_visible_test_pass_rate</code> is even definable, and that feature is
+    likely to dominate every prompt-only feature. Leaving it as a "maybe" understates the
+    interesting half of the project.
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="card flag">
+  <h3><span class="n">2.3</span> Held-out distribution clarified; benchmark variant upgraded</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">MBPP and HumanEval named as "candidate datasets"; split discipline unspecified.</div>
+    <div class="k">New plan</div>
+    <div class="v">Train on MBPP-sanitized; evaluate on <strong>HumanEval+ / MBPP-EvalPlus</strong> as held-out.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Modern coder models — including a 7B local — routinely hit 70–85% pass@1 on vanilla MBPP
+    and HumanEval. When the gap between the cheap and expensive models is &lt;5pp, the optimal
+    routing policy is trivially "always cheap" and there is essentially no learning signal for
+    the bandit. EvalPlus (Liu et al., NeurIPS 2023) augments the test suites by ~80×, exposes
+    semantic bugs that the original tests miss, and reopens the cheap-vs-expensive gap. As a
+    side benefit, training on MBPP and testing on HumanEval+ lets the project be framed as a
+    <em>generalization</em> study rather than in-distribution fitting, which is much harder
+    for a reviewer to dismiss as "tuning to one benchmark."
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="card flag">
+  <h3><span class="n">2.4</span> Cost is explicitly normalized so <code>cost_expensive = 1</code></h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">Mentions "normalized inference cost" without defining the normalization.</div>
+    <div class="k">New plan</div>
+    <div class="v">All costs reported on the scale where <code>cost_expensive = 1</code>; for local models, a stated per-token dollar-equivalent (hourly rented-GPU pricing) is used.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Without normalization, λ values are in raw dollars or raw tokens — quantities that depend
+    on the specific models chosen, change if a vendor reprices, and aren't comparable across
+    action spaces (binary vs. three-way) or across readers. With <code>cost_expensive = 1</code>,
+    λ has the clean interpretation "how many expensive-call cost units I am willing to pay
+    for one unit of pass rate (∈[0,1])." This makes λ values portable across experiments,
+    makes regret-to-oracle numerically interpretable, and means the cost-quality figure can
+    be read at a glance.
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="card flag">
+  <h3><span class="n">2.5</span> Models concretized; final-report numbers will be reproducible from local hardware</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">Lists generic candidates: <em>"Qwen2.5-Coder", "DeepSeek-Coder", "StarCoder2", "GPT-4.1-mini", etc."</em></div>
+    <div class="k">New plan</div>
+    <div class="v">Cheap = <code>Qwen2.5-Coder-7B-Instruct</code> on 4090 (vLLM). Expensive (milestone) = API (gpt-4.1 / claude-sonnet-4). Expensive (final) = <code>Qwen2.5-Coder-32B-Instruct</code> on DGX Spark, fully local.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Committing now (a) makes the cost model concrete enough to put in the milestone, (b)
+    ensures the cheap/expensive quality gap is empirically real — the Qwen2.5-Coder family
+    has clean and well-documented size-scaling, and 1.5B/7B/32B span an order of magnitude
+    in capability, (c) lets the final-report numbers be reproduced entirely on local hardware
+    (no API dependence). The third point matters because frontier API model versions can be
+    deprecated by the time anyone reads the report; a fully-local pipeline is a more
+    permanent artifact and a credibility win for the writeup.
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<h2>3. Refinements — don't need to be flagged <span class="pill refine">Refine</span></h2>
+
+<p>
+  These additions do not contradict the proposal — they make its operational details
+  concrete. They belong in §"Experiments" or §"Next steps", not in §"Changes to hypothesis."
+</p>
+
+<!-- 6 -->
+<div class="card refine">
+  <h3><span class="n">3.1</span> Add regret-to-oracle as a primary metric</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">Lists avg reward, expensive-call rate, missed-escalation rate, wasted-escalation rate.</div>
+    <div class="k">New plan</div>
+    <div class="v">Adds <code>regret(π) = R*(oracle) − R(π)</code> at each λ.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Pass rate and cost are two scalars, which means "did our policy leave reward on the
+    table?" cannot be answered without staring at a plot. Regret-to-oracle answers it with
+    one number per (policy, λ) pair. It's also the standard summary metric in contextual
+    bandit literature, so a reviewer immediately recognizes it. Effectively free to compute
+    once the oracle policy is in the codebase.
+  </div>
+</div>
+
+<!-- 7 -->
+<div class="card refine">
+  <h3><span class="n">3.2</span> Paired bootstrap 95% CIs over tasks</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">No uncertainty quantification specified.</div>
+    <div class="k">New plan</div>
+    <div class="v">Every reported number gets a paired bootstrap 95% CI; tables/plots show CIs.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    With ~427 tasks and binary outcomes, the standard error of pass-rate is roughly
+    <code>√(p(1−p)/n) ≈ 2–3pp</code>. Comparing 5–7 policies across an 8-point λ sweep
+    without CIs invites accidental cherry-picking and reader skepticism. Paired bootstrap
+    respects that <em>the same task</em> is evaluated under every policy (variance reduction
+    is dramatic), is ~10 lines of NumPy, and signals statistical seriousness to the mentor.
+  </div>
+</div>
+
+<!-- 8 -->
+<div class="card refine">
+  <h3><span class="n">3.3</span> Add <code>cheap_visible_test_pass_rate</code> as a router feature</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">Feature list: prompt length, function signature length, number of visible tests, topic keywords, code-complexity indicators.</div>
+    <div class="k">New plan</div>
+    <div class="v">Adds the cheap model's pass rate on MBPP visible tests as a feature (defined only under cheap-first routing).</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    This is a noisy, partially-observed realization of the cheap model's success on the
+    actual task — strictly the most predictive feature available short of running the held-out
+    tests, which the router by construction cannot see. Every prompt-only feature is a
+    correlate of difficulty; this is a correlate of <em>this specific cheap output's
+    correctness</em>, which is what the routing decision actually depends on. Costs nothing
+    extra when cheap-first routing is already being run.
+  </div>
+</div>
+
+<!-- 9 -->
+<div class="card refine">
+  <h3><span class="n">3.4</span> Multi-sample at the cheap model (<code>n = 10</code>, <code>T = 0.6</code>)</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">Silent on number of samples; implies <code>n = 1</code>.</div>
+    <div class="k">New plan</div>
+    <div class="v"><code>n = 10</code> at the cheap model post-milestone; report pass@1, pass@5, pass@10; expose a "cheap self-consistency" feature.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    With <code>n = 1</code> there is no way to distinguish "the cheap model is fundamentally
+    weaker on this task" from "the cheap model rolled a bad sample." Multi-sampling separates
+    aleatoric from epistemic uncertainty about the cheap model's competence, enabling
+    self-consistency-style routing decisions (e.g., escalate iff &lt;k/n samples agree on the
+    output). Cheap to do locally — full MBPP-sanitized × 10 samples on a 4090 with vLLM is
+    roughly an hour.
+  </div>
+</div>
+
+<!-- 10 -->
+<div class="card refine">
+  <h3><span class="n">3.5</span> Pre-register λ grid and metric list in the milestone</h3>
+  <div class="row">
+    <div class="k">Proposal</div>
+    <div class="v">λ values and exact metric list not fixed.</div>
+    <div class="k">New plan</div>
+    <div class="v">Pre-register e.g. λ ∈ {0, 0.1, 0.25, 0.5, 1, 2, 5} and the exact metric list in the milestone.</div>
+  </div>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Pre-registration protects the project from accusations of metric-fishing in the final
+    report. It's a small, costless gesture that mentors notice favorably and that makes the
+    final-report numbers feel earned. It also forces the question "what λ range actually
+    matters here?" to be answered early rather than at writing time.
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<h2>4. Execution-level deltas — invisible to the report <span class="pill exec">Execution</span></h2>
+
+<p>
+  These are about <em>how</em> the project is shipped, not what is claimed. They don't need to
+  appear in the milestone, but documenting the reasoning ensures the decisions are deliberate.
+</p>
+
+<!-- 11 -->
+<div class="card exec">
+  <h3><span class="n">4.1</span> Modal as a reproducibility re-run target, not a daily driver</h3>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    The 4090 environment has implicit state — CUDA driver version, vLLM commit, the exact
+    Hugging Face model snapshot at download time, transformers version, system Python. Modal,
+    pinned to specific image hashes and pinned model revisions (<code>snapshot_download(revision=…)</code>),
+    makes the final-report numbers regenerable indefinitely. The $500 credit makes this
+    effectively free for a project of this scale. Develop on the 4090 (fast feedback), ship
+    final numbers from a pinned Modal image (reproducible).
+  </div>
+</div>
+
+<!-- 12 -->
+<div class="card exec">
+  <h3><span class="n">4.2</span> Aggressive cache keyed on <code>(model_id, revision, task_id, T, seed, prompt_hash)</code></h3>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    Inference is the slow step (minutes per pass on MBPP-sanitized at <code>n=10</code>).
+    Re-scoring bugs in the executor (Python sandbox edge cases are common — <code>input()</code>,
+    state leaks, matplotlib backends) are far more likely to surface than generation bugs.
+    Caching generations separately from scores means a scoring fix is free to re-apply.
+    Without this, a sandbox bug discovered the day before the poster session costs an entire
+    re-run.
+  </div>
+</div>
+
+<!-- 13 -->
+<div class="card exec">
+  <h3><span class="n">4.3</span> Three independent inference fallbacks (4090 → Modal → DGX Spark → reference solution)</h3>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    A single point of failure (one cloud API, one local GPU, one driver version) is
+    unacceptable when the milestone is due in &lt;24 hours. With three independent paths plus
+    a fully-degraded mode (use the MBPP reference solution as a stand-in for "expensive
+    output" and document the caveat), the probability that the milestone fails to ship for
+    infra reasons drops to ~zero. The cost of setting this up is &lt;1 hour.
+  </div>
+</div>
+
+<!-- 14 -->
+<div class="card exec">
+  <h3><span class="n">4.4</span> Explicit non-goal: do <strong>not</strong> RL-fine-tune the cheap model</h3>
+  <div class="reason">
+    <div class="label">Reasoning</div>
+    The hardware makes RL-fine-tuning of a 7B coder model with verifier reward (essentially a
+    small RLVR / RLEF setup) technically feasible — but it is a different, multi-week project:
+    GRPO/PPO infrastructure, reward-hacking analysis, KL regularization sweeps, sample
+    efficiency studies. The marginal value to the routing story is small, because the bandit's
+    job is to <em>decide between</em> models, not to make any individual model better.
+    Mentioning it as future work is fine; doing it is scope creep that kills the project.
+  </div>
+</div>
+
+<!-- ====================================================== -->
+<h2>5. One-line summary for the milestone</h2>
+
+<blockquote>
+  Compared to the proposal, the bandit formulation and reward <code>R = test_score − λ·cost</code>
+  are unchanged. We are (i) broadening the action space from binary to multi-model and adding
+  a <em>cheap-then-maybe-escalate</em> action, (ii) using HumanEval+ / MBPP-EvalPlus as
+  held-out evaluation to avoid pass-rate ceiling effects, and (iii) normalizing cost so
+  <code>cost_expensive = 1</code>. The "cheap-first routing" extension mentioned in the
+  proposal is being promoted to a main experiment.
+</blockquote>
+
+<footer>
+  Companion to <code>milestone_plan.md</code> in this directory. Generated as a static report;
+  open this file directly in a browser, or print to PDF if you'd like to share it with your
+  project mentor.
+</footer>
+
+</body>
+</html>

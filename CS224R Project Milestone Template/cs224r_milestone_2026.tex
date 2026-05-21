@@ -1,0 +1,105 @@
+% =============================================================================
+% CS224R Milestone Report Template
+% =============================================================================
+% This template provides a suggested structure for your one-page milestone report.
+% You are welcome to modify this structure to better suit your project needs as
+% long as you address the three required questions:
+%   1. What experiments have you conducted so far?
+%   2. Are there any changes to your research hypothesis or objective?
+%   3. What concrete steps are needed to complete the project?
+%
+% Remember that your report must:
+%   - Be limited to ONE page
+%   - Include details of at least one experiment conducted since the proposal
+%   - Include the names of all project members
+%
+% You may use figures to illustrate your experimental results where appropriate.
+% =============================================================================
+
+\documentclass{article}
+
+\usepackage[preprint]{cs224r_2026}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{amsmath}
+\usepackage{fancyhdr}       % for headers and footers
+\usepackage{graphicx}       % for including figures
+\usepackage{enumitem}       % for custom enumeration
+
+% Package for generating lorem ipsum text
+\usepackage{lipsum}
+
+% Setup header
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyhead[C]{CS224R Milestone Report}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Custom title format for one-page document
+\renewcommand{\maketitle}{
+  \begin{center}
+    {\bf \large Project Title: Your Project Title Here}\\
+    \vspace{0.1cm}
+    {\bf Team Members:} Member 1, Member 2, Member 3\\
+    \vspace{0.1cm}
+    {\bf Emails:} email1@stanford.edu, email2@stanford.edu, email3@stanford.edu\\
+    \vspace{0.2cm}
+  \end{center}
+}
+
+\begin{document}
+
+\maketitle
+
+\textcolor{purple}{(Please remove this paragraph in your submission) This template provides a suggested structure for your milestone report. Please replace the placeholder text with your actual content and feel free to modify section headings and organization as appropriate.}
+
+\section{Experiments}
+% Describe experiments conducted so far - be specific about methodology, datasets, and metrics
+\textbf{Setup:} \lipsum[1][1-6] % Brief description of setup
+
+\begin{figure}[h]
+  \centering
+  % Uncomment and replace with your figure
+  %\includegraphics[width=0.8\linewidth]{results_figure.png}
+  \fbox{\rule{0pt}{4cm}\rule{10cm}{0pt}}
+  \caption{Visualization of results.}
+  \label{fig:results}
+\end{figure}
+
+\textbf{Initial Results:} \lipsum[2-5][1-30] % Summary of key findings
+
+\section{Changes to Research Hypothesis or Objective}
+% Discuss any changes to your research hypothesis or objective based on initial findings
+\textbf{Original Hypothesis:} \lipsum[2][1] % Brief restatement of original hypothesis
+
+\textbf{Revised Hypothesis:} \lipsum[2][2-3] % Explanation of any changes
+
+\textbf{Justification:} \lipsum[2][4] % Why these changes were necessary based on findings
+
+\section{Next Steps}
+% List concrete steps needed to complete the project
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Further Experimentation:} \lipsum[3][1]
+    \item \textbf{Algorithm Refinement:} \lipsum[3][2]
+    \item \textbf{Evaluation \& Analysis:} \lipsum[3][3]
+\end{enumerate}
+
+\textbf{Potential Challenges:} \lipsum[3][5-9] % Discussion of anticipated difficulties
+
+% References
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{reference}
+% If you don't have a .bib file, you can use the following manual format:
+%\begin{thebibliography}{3}
+%\bibitem{ref1}
+%Author, A. et al. (Year). Title of paper. \textit{Conference/Journal}, pages.
+%\end{thebibliography}
+
+\end{document}
