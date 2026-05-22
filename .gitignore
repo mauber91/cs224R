@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.local
+
+# Data & results (large / generated)
+data/*.csv
+data/*.jsonl
+data/*.parquet
+results/*.pdf
+results/*.png
+results/*.csv
+!data/.gitkeep
+!results/.gitkeep
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# LaTeX build artifacts
+report/*.aux
+report/*.log
+report/*.out
+report/*.bbl
+report/*.blg
+report/*.synctex.gz

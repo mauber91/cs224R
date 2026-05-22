@@ -1,0 +1,21 @@
+[project]
+name = "cs224r-routing"
+version = "0.1.0"
+description = "Cost-aware contextual bandit routing for code generation (CS224R)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "datasets>=3.0.0",
+    "transformers>=4.45.0",
+    "torch>=2.4.0",
+    "accelerate>=0.34.0",
+    "openai>=1.50.0",
+    "anthropic>=0.39.0",
+    "pandas>=2.2.0",
+    "numpy>=2.0.0",
+    "scikit-learn>=1.5.0",
+    "matplotlib>=3.9.0",
+    "tqdm>=4.66.0",
+    "pyyaml>=6.0.0",
+    "python-dotenv>=1.0.0",
+]
