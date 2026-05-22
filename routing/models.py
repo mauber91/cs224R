@@ -1,0 +1,198 @@
+"""OpenAI-compatible clients for DGX Spark vLLM and OpenRouter."""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass
+
+from openai import OpenAI
+
+from routing.config import (
+    CheapModelConfig,
+    ExpensiveModelConfig,
+    MidModelConfig,
+    OPENROUTER_BASE_URL,
+    cheap_base_url_candidates,
+    load_config,
+)
+
+
+@dataclass(frozen=True)
+class GenerationResult:
+    model_id: str
+    raw_text: str
+    code: str
+    prompt_tokens: int
+    completion_tokens: int
+    latency_s: float
+    cost_raw: float
+
+
+_CODE_BLOCK_RE = re.compile(
+    r"```(?:python)?\s*\n(.*?)```",
+    re.DOTALL | re.IGNORECASE,
+)
+_ANY_BLOCK_RE = re.compile(r"```\w*\s*\n(.*?)```", re.DOTALL)
+
+
+def extract_code(raw_text: str) -> str:
+    """First fenced python block, else first fenced block, else raw text."""
+    text = raw_text.strip()
+    m = _CODE_BLOCK_RE.search(text)
+    if m:
+        return m.group(1).strip()
+    m = _ANY_BLOCK_RE.search(text)
+    if m:
+        return m.group(1).strip()
+    return text
+
+
+class OpenAICompatibleModelClient:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        cost_per_1k_input: float = 0.0,
+        cost_per_1k_output: float = 0.0,
+    ) -> None:
+        self.model = model
+        self.cost_per_1k_input = cost_per_1k_input
+        self.cost_per_1k_output = cost_per_1k_output
+        key = api_key if api_key and api_key != "EMPTY" else "sk-no-key-required"
+        self._client = OpenAI(base_url=base_url.rstrip("/"), api_key=key)
+
+    def check_connectivity(self) -> list[str]:
+        """List model IDs from /v1/models; raises on connection failure."""
+        models = self._client.models.list()
+        return [m.id for m in models.data]
+
+    def generate(
+        self,
+        prompt: str,
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        system: str | None = None,
+    ) -> GenerationResult:
+        sys_msg = system or (
+            "You are an expert Python programmer. "
+            "Write only the requested function(s) in a single Python code block."
+        )
+        t0 = time.perf_counter()
+        resp = self._client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": sys_msg},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+        latency = time.perf_counter() - t0
+        choice = resp.choices[0]
+        raw = choice.message.content or ""
+        usage = resp.usage
+        pt = usage.prompt_tokens if usage else 0
+        ct = usage.completion_tokens if usage else 0
+        cost = (pt / 1000.0) * self.cost_per_1k_input + (ct / 1000.0) * self.cost_per_1k_output
+        return GenerationResult(
+            model_id=self.model,
+            raw_text=raw,
+            code=extract_code(raw),
+            prompt_tokens=pt,
+            completion_tokens=ct,
+            latency_s=latency,
+            cost_raw=cost,
+        )
+
+
+def cheap_client_from_config(cfg: CheapModelConfig | None = None) -> OpenAICompatibleModelClient:
+    if cfg is None:
+        cfg = load_config(require_openrouter=False).cheap
+    return OpenAICompatibleModelClient(
+        base_url=cfg.base_url,
+        api_key=cfg.api_key,
+        model=cfg.model,
+        cost_per_1k_input=0.0,
+        cost_per_1k_output=0.0,
+    )
+
+
+def expensive_client_from_config(
+    cfg: ExpensiveModelConfig | None = None,
+) -> OpenAICompatibleModelClient:
+    if cfg is None:
+        cfg = load_config(require_openrouter=True).expensive
+    return OpenAICompatibleModelClient(
+        base_url=cfg.base_url or OPENROUTER_BASE_URL,
+        api_key=cfg.api_key,
+        model=cfg.model,
+        cost_per_1k_input=0.0,
+        cost_per_1k_output=0.0,
+    )
+
+
+def mid_client_from_config(cfg: MidModelConfig | None = None) -> OpenAICompatibleModelClient:
+    if cfg is None:
+        cfg = load_config(require_openrouter=False).mid
+    return OpenAICompatibleModelClient(
+        base_url=cfg.base_url,
+        api_key=cfg.api_key,
+        model=cfg.model,
+    )
+
+
+def client_with_url_fallback(
+    *,
+    urls: list[str],
+    api_key: str,
+    model: str,
+    label: str,
+) -> OpenAICompatibleModelClient:
+    last_err: Exception | None = None
+    for url in urls:
+        client = OpenAICompatibleModelClient(
+            base_url=url.rstrip("/"),
+            api_key=api_key,
+            model=model,
+        )
+        try:
+            client.check_connectivity()
+            return client
+        except Exception as e:
+            last_err = e
+    raise RuntimeError(
+        f"Cannot reach {label} at {urls}. Last error: {last_err}"
+    ) from last_err
+
+
+def cheap_client_with_fallback() -> OpenAICompatibleModelClient:
+    """Try CHEAP_BASE_URL, gx10:8000, then 100.82.97.34:8000."""
+    cfg = load_config(require_openrouter=False)
+    return client_with_url_fallback(
+        urls=cheap_base_url_candidates(),
+        api_key=cfg.cheap.api_key,
+        model=cfg.cheap.model,
+        label="cheap model (Qwen2.5-Coder-7B @ :8000)",
+    )
+
+
+def mid_client_with_fallback() -> OpenAICompatibleModelClient:
+    """Try MID_BASE_URL, gx10:8001, then 100.82.97.34:8001."""
+    from routing.config import MID_BASE_URL_ALIAS, MID_BASE_URL_DEFAULT, resolve_mid_base_url
+
+    cfg = load_config(require_openrouter=False)
+    urls: list[str] = []
+    for u in (resolve_mid_base_url(), MID_BASE_URL_ALIAS, MID_BASE_URL_DEFAULT):
+        u = u.rstrip("/")
+        if u not in urls:
+            urls.append(u)
+    return client_with_url_fallback(
+        urls=urls,
+        api_key=cfg.mid.api_key,
+        model=cfg.mid.model,
+        label="mid model (Qwen3.5-9B @ :8001)",
+    )

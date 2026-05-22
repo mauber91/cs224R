@@ -1,0 +1,55 @@
+\documentclass{article}
+
+\usepackage[preprint]{cs224r_2026}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{enumitem}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{CS224R Milestone Report}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\parskip}{0.3em}
+\setlength{\textheight}{9.2in}
+
+\renewcommand{\maketitle}{
+  \begin{center}
+    {\bf \large Cost-Aware Contextual Bandit Routing for Code Generation}\\[2pt]
+    {\bf Mauricio Berlanga} \quad mberlanga@stanford.edu\\[4pt]
+  \end{center}
+}
+
+\begin{document}
+\maketitle
+\vspace{-0.25cm}
+
+\section{Experiments}
+\textbf{Setup:} End-to-end pipeline on 427 MBPP-sanitized tasks: cheap codegen via DGX Spark vLLM (\texttt{gx10:8000}), expensive via OpenRouter, Python extraction, sandboxed unit-test scoring. Reward $R=\text{test\_score}-\lambda\cdot\text{cost}$ with normalized cost (mean expensive$=1$). Milestone run validates harness (reference expensive proxy + cheap stub); live gx10/OpenRouter collection is next.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\linewidth]{../results/pareto.pdf}
+  \vspace{-0.2cm}
+  \caption{Cost--pass tradeoff (validation; $\lambda{=}0.5$).}
+  \vspace{-0.25cm}
+\end{figure}
+
+\textbf{Results:} 10/10 reference solutions pass tests. Validation ($N{=}427$): always-cheap 0\% pass; always-expensive proxy 100\%; oracle $\approx$ expensive when cheap fails. Prompt-length heuristic: $\sim$50\% pass at $\sim$0.5 cost. Confirms metrics; real model gap TBD after \texttt{01\_collect.py}.
+
+\section{Changes to Hypothesis or Objective}
+\textbf{Original:} Binary contextual bandit, verifier reward on MBPP. \textbf{Revised:} Same $R$; add multi-model actions, cheap-then-escalate, HumanEval+/EvalPlus held-out, $\text{cost}_{\text{exp}}{=}1$. \textbf{Why:} Hardware enables richer routing; MBPP may compress model gap.
+
+\section{Next Steps}
+\begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
+  \item Collect on gx10 + OpenRouter; supervised oracle-imitation + REINFORCE bandit.
+  \item Pareto over $\lambda\in\{0,0.1,0.5,1,2\}$; regret-to-oracle; bootstrap CIs.
+\end{enumerate}
+\vspace{-0.05cm}
+\textbf{AI Disclosure:} LLM tools for boilerplate/LaTeX; RL design and analysis are my own.
+
+\end{document}

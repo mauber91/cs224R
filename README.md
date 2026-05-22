@@ -7,22 +7,56 @@ CS224R final project — Mauricio Berlanga.
 ```bash
 cd milestone
 uv sync
-source .venv/bin/activate   # or: uv run python scripts/...
+cp .env.example .env   # HF_TOKEN, OPENROUTER_*, DGX URLs below
 ```
 
-Copy API keys:
+**DGX Spark (Tailscale `gx10` or `100.82.97.34`):**
+| Port | Model | Role |
+|------|-------|------|
+| `:8000/v1` | `Qwen/Qwen2.5-Coder-7B-Instruct` | cheap |
+| `:8001/v1` | `Qwen/Qwen3.5-9B` | mid (optional, multi-action later) |
 
 ```bash
-cp .env.example .env
-# edit .env — never commit .env
+source .venv/bin/activate
 ```
+
+## MBPP dataset
+
+```python
+from routing import load_mbpp_sanitized
+tasks = load_mbpp_sanitized(split="all")  # 427 tasks
+```
+
+## Milestone pipeline
+
+```bash
+# 1. Sanity checks
+uv run python scripts/smoke_mbpp.py
+uv run python scripts/smoke_executor.py --limit 10
+uv run python scripts/smoke_model_client.py --cheap --mid
+
+# 2. Collect real generations (DGX + OpenRouter)
+uv run python scripts/01_collect.py --split all --temperature 0.0 --resume
+
+# Fallback: pipeline validation without APIs
+uv run python scripts/build_validation_dataset.py
+
+# 3. Baselines + figures
+uv run python scripts/02_baselines.py
+uv run python scripts/03_supervised_router.py --lambda 0.5
+
+# 4. Report PDF
+cd report && pdflatex milestone.tex
+```
+
+Outputs: `data/mbpp_routing_v0.csv`, `results/baselines.csv`, `results/pareto.pdf`, `report/milestone.pdf`.
 
 ## Layout
 
 | Path | Purpose |
 |------|---------|
-| `routing/` | Core library (MBPP, executor, models, policies) |
-| `scripts/` | Collection and evaluation scripts |
+| `routing/` | MBPP loader, executor, models, policies, metrics, plotting |
+| `scripts/` | Collection, baselines, smoke tests |
 | `data/` | Generated datasets (gitignored CSV/JSONL) |
 | `results/` | Figures and metric tables |
 | `report/` | Milestone / final LaTeX |
