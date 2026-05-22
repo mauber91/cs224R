@@ -1,21 +1,36 @@
 #!/usr/bin/env bash
 # Run full MBPP collection without Mac sleep interrupting the job.
-# Usage: ./scripts/run_collect.sh
-# Logs: data/collect.log
+#
+# Usage:
+#   ./scripts/run_collect.sh                    # uses OPENROUTER_MODEL or set preset
+#   EXPENSIVE_PRESET=gpt ./scripts/run_collect.sh
+#   ./scripts/run_collect.sh --expensive-preset claude
+#
+# Logs: data/collect_<preset>.log
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-LOG="${LOG:-data/collect.log}"
+PRESET="${EXPENSIVE_PRESET:-}"
+EXTRA_ARGS=("$@")
+if [[ -n "$PRESET" ]]; then
+  EXTRA_ARGS=(--expensive-preset "$PRESET" "${EXTRA_ARGS[@]}")
+fi
+
+TAG="${PRESET:-default}"
+LOG="${LOG:-data/collect_${TAG}.log}"
 mkdir -p data
 
 echo "Starting collection at $(date). Log: $LOG"
+if [[ -n "$PRESET" ]]; then
+  echo "Expensive preset: $PRESET"
+fi
 echo "Preventing sleep until this job finishes (plug in power)."
 
-# -d: display sleep off, -i: idle sleep off, -m: disk sleep off, -s: system sleep off
 exec caffeinate -dims \
   uv run python scripts/01_collect.py \
     --split all \
     --temperature 0.0 \
     --resume \
+    "${EXTRA_ARGS[@]}" \
   2>&1 | tee -a "$LOG"

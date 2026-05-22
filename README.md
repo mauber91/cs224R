@@ -30,13 +30,22 @@ tasks = load_mbpp_sanitized(split="all")  # 427 tasks
 ## Milestone pipeline
 
 ```bash
+# List OpenRouter expensive presets from .env
+uv run python scripts/01_collect.py --list-expensive-presets
+
 # 1. Sanity checks
 uv run python scripts/smoke_mbpp.py
 uv run python scripts/smoke_executor.py --limit 10
 uv run python scripts/smoke_model_client.py --cheap --mid
+uv run python scripts/smoke_model_client.py --expensive --expensive-preset gpt
+
+# Compare all four expensive models on 20 tasks (quick)
+uv run python scripts/compare_expensive_models.py --limit 20
 
 # 2. Collect real generations (DGX + OpenRouter)
-uv run python scripts/01_collect.py --split all --temperature 0.0 --resume
+uv run python scripts/01_collect.py --split all --temperature 0.0 --resume --expensive-preset gpt
+# or: EXPENSIVE_PRESET=claude ./scripts/run_collect.sh
+# writes data/mbpp_routing_<preset>.csv and data/generations_<preset>.jsonl
 
 # Fallback: pipeline validation without APIs
 uv run python scripts/build_validation_dataset.py

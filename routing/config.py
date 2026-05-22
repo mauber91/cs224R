@@ -116,8 +116,15 @@ def cheap_base_url_candidates() -> list[str]:
     return urls
 
 
-def load_config(*, require_openrouter: bool = True) -> ProjectConfig:
+def load_config(
+    *,
+    require_openrouter: bool = True,
+    expensive_preset: str | None = None,
+    expensive_model: str | None = None,
+) -> ProjectConfig:
     """Load full project config from environment (call load_env() first)."""
+    from routing.openrouter_presets import resolve_expensive_model_id
+
     load_env()
 
     cheap = CheapModelConfig(
@@ -132,18 +139,25 @@ def load_config(*, require_openrouter: bool = True) -> ProjectConfig:
         api_key=_api_key_or_empty("MID_API_KEY", "EMPTY"),
     )
 
-    if require_openrouter:
-        expensive = ExpensiveModelConfig(
-            base_url=get_env("OPENROUTER_BASE_URL", OPENROUTER_BASE_URL) or OPENROUTER_BASE_URL,
-            model=require_env("OPENROUTER_MODEL"),
-            api_key=require_env("OPENROUTER_API_KEY"),
+    or_base = get_env("OPENROUTER_BASE_URL", OPENROUTER_BASE_URL) or OPENROUTER_BASE_URL
+    or_key = require_env("OPENROUTER_API_KEY") if require_openrouter else _api_key_or_empty(
+        "OPENROUTER_API_KEY", "EMPTY"
+    )
+    try:
+        or_model = resolve_expensive_model_id(
+            preset=expensive_preset,
+            model=expensive_model,
         )
-    else:
-        expensive = ExpensiveModelConfig(
-            base_url=get_env("OPENROUTER_BASE_URL", OPENROUTER_BASE_URL) or OPENROUTER_BASE_URL,
-            model=get_env("OPENROUTER_MODEL", "openrouter/auto") or "openrouter/auto",
-            api_key=_api_key_or_empty("OPENROUTER_API_KEY", "EMPTY"),
-        )
+    except RuntimeError:
+        if require_openrouter:
+            raise
+        or_model = get_env("OPENROUTER_MODEL", "openrouter/auto") or "openrouter/auto"
+
+    expensive = ExpensiveModelConfig(
+        base_url=or_base,
+        model=or_model,
+        api_key=or_key,
+    )
 
     hf = get_env("HF_TOKEN") or get_env("HUGGINGFACE_HUB_TOKEN")
 
