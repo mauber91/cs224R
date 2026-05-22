@@ -10,6 +10,7 @@ venv/
 # Data & results (large / generated)
 data/*.csv
 data/*.jsonl
+!data/token_ledger.csv
 data/*.parquet
 results/*.pdf
 results/*.png

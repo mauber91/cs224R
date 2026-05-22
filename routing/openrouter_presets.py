@@ -70,6 +70,10 @@ def preset_output_tag(*, preset: str | None = None, model_id: str | None = None)
     return "default"
 
 
+def all_expensive_preset_names() -> list[str]:
+    return sorted(EXPENSIVE_PRESET_ENV_KEYS.keys())
+
+
 def add_expensive_model_arguments(parser: argparse.ArgumentParser) -> None:
     """Add --expensive-preset, --expensive-model, --list-expensive-presets."""
     group = parser.add_argument_group("expensive model (OpenRouter)")
@@ -90,6 +94,12 @@ def add_expensive_model_arguments(parser: argparse.ArgumentParser) -> None:
         "--list-expensive-presets",
         action="store_true",
         help="Print configured presets and exit",
+    )
+    group.add_argument(
+        "--all-expensive",
+        action="store_true",
+        help="Run all four OpenRouter presets (deepseek, qwen, claude, gpt); "
+        "locals once, then one CSV per preset",
     )
 
 

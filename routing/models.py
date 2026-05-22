@@ -34,10 +34,30 @@ _CODE_BLOCK_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 _ANY_BLOCK_RE = re.compile(r"```\w*\s*\n(.*?)```", re.DOTALL)
+_OPEN_FENCE_RE = re.compile(r"^```(?:python)?\s*\n?", re.IGNORECASE | re.MULTILINE)
+
+CODE_SYSTEM_PROMPT = (
+    "You are an expert Python programmer. "
+    "Return ONLY valid Python code for the requested function(s). "
+    "No markdown outside a single code block, no docstrings, no comments, "
+    "no example usage, no print statements, no tests, no explanation."
+)
+
+CHEAP_MAX_TOKENS = 1024
+EXPENSIVE_MAX_TOKENS = 2048
+
+# Stop after the model closes its code block (reduces trailing prose).
+CODE_STOP_SEQUENCES = ["\n```", "\n\n\n"]
 
 
 def extract_code(raw_text: str) -> str:
-    """First fenced python block, else first fenced block, else raw text."""
+    """
+    Extract Python from model output.
+
+    1. Closed ```python ... ``` or ``` ... ```
+    2. Unclosed fence: strip opening fence line, take rest of text
+    3. Otherwise return stripped raw text
+    """
     text = raw_text.strip()
     m = _CODE_BLOCK_RE.search(text)
     if m:
@@ -45,6 +65,12 @@ def extract_code(raw_text: str) -> str:
     m = _ANY_BLOCK_RE.search(text)
     if m:
         return m.group(1).strip()
+    if "```" in text:
+        # Unclosed fence (common when generation truncates)
+        text = _OPEN_FENCE_RE.sub("", text, count=1)
+        if "```" in text:
+            text = text.split("```", 1)[0]
+        return text.strip()
     return text
 
 
@@ -74,23 +100,24 @@ class OpenAICompatibleModelClient:
         prompt: str,
         *,
         temperature: float = 0.0,
-        max_tokens: int = 1024,
+        max_tokens: int = CHEAP_MAX_TOKENS,
         system: str | None = None,
+        stop: list[str] | None = CODE_STOP_SEQUENCES,
     ) -> GenerationResult:
-        sys_msg = system or (
-            "You are an expert Python programmer. "
-            "Write only the requested function(s) in a single Python code block."
-        )
+        sys_msg = system or CODE_SYSTEM_PROMPT
         t0 = time.perf_counter()
-        resp = self._client.chat.completions.create(
-            model=self.model,
-            messages=[
+        kwargs: dict = {
+            "model": self.model,
+            "messages": [
                 {"role": "system", "content": sys_msg},
                 {"role": "user", "content": prompt},
             ],
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if stop:
+            kwargs["stop"] = stop
+        resp = self._client.chat.completions.create(**kwargs)
         latency = time.perf_counter() - t0
         choice = resp.choices[0]
         raw = choice.message.content or ""
@@ -121,18 +148,33 @@ def cheap_client_from_config(cfg: CheapModelConfig | None = None) -> OpenAICompa
     )
 
 
+def _patch_expensive_generate(client: OpenAICompatibleModelClient, max_tokens: int) -> None:
+    """Bind higher max_tokens on expensive client instances."""
+    orig = client.generate
+
+    def generate(*args, **kwargs):
+        kwargs.setdefault("max_tokens", max_tokens)
+        return orig(*args, **kwargs)
+
+    client.generate = generate  # type: ignore[method-assign]
+
+
 def expensive_client_from_config(
     cfg: ExpensiveModelConfig | None = None,
+    *,
+    max_tokens: int = EXPENSIVE_MAX_TOKENS,
 ) -> OpenAICompatibleModelClient:
     if cfg is None:
         cfg = load_config(require_openrouter=True).expensive
-    return OpenAICompatibleModelClient(
+    client = OpenAICompatibleModelClient(
         base_url=cfg.base_url or OPENROUTER_BASE_URL,
         api_key=cfg.api_key,
         model=cfg.model,
         cost_per_1k_input=0.0,
         cost_per_1k_output=0.0,
     )
+    _patch_expensive_generate(client, max_tokens)
+    return client
 
 
 def mid_client_from_config(cfg: MidModelConfig | None = None) -> OpenAICompatibleModelClient:
@@ -181,17 +223,12 @@ def cheap_client_with_fallback() -> OpenAICompatibleModelClient:
 
 
 def mid_client_with_fallback() -> OpenAICompatibleModelClient:
-    """Try MID_BASE_URL, gx10:8001, then 100.82.97.34:8001."""
-    from routing.config import MID_BASE_URL_ALIAS, MID_BASE_URL_DEFAULT, resolve_mid_base_url
+    """Try CHEAP_BASE_URL_9B / MID_BASE_URL, gx10:8001, then Tailscale IP."""
+    from routing.config import mid_base_url_candidates
 
     cfg = load_config(require_openrouter=False)
-    urls: list[str] = []
-    for u in (resolve_mid_base_url(), MID_BASE_URL_ALIAS, MID_BASE_URL_DEFAULT):
-        u = u.rstrip("/")
-        if u not in urls:
-            urls.append(u)
     return client_with_url_fallback(
-        urls=urls,
+        urls=mid_base_url_candidates(),
         api_key=cfg.mid.api_key,
         model=cfg.mid.model,
         label="mid model (Qwen3.5-9B @ :8001)",

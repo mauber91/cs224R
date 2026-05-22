@@ -2,7 +2,9 @@
 # Run full MBPP collection without Mac sleep interrupting the job.
 #
 # Usage:
-#   ./scripts/run_collect.sh                    # uses OPENROUTER_MODEL or set preset
+#   ./scripts/run_collect.sh                    # both locals (7B+9B) + OPENROUTER_MODEL
+#   ./scripts/run_collect.sh --all-expensive      # locals once + 4 CSVs (deepseek,qwen,claude,gpt)
+#   ./scripts/run_collect.sh --local-only       # DGX only, no OpenRouter
 #   EXPENSIVE_PRESET=gpt ./scripts/run_collect.sh
 #   ./scripts/run_collect.sh --expensive-preset claude
 #

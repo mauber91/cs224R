@@ -39,6 +39,15 @@ def get_env(key: str, default: str | None = None) -> str | None:
     return os.environ.get(key, default)
 
 
+def first_env(*keys: str) -> str | None:
+    """First non-empty env var among ``keys``."""
+    for key in keys:
+        val = get_env(key)
+        if val and val.strip():
+            return val.strip()
+    return None
+
+
 def require_env(key: str) -> str:
     value = os.environ.get(key)
     if not value or value.strip() == "":
@@ -54,6 +63,14 @@ def _api_key_or_empty(key: str, default: str = "EMPTY") -> str:
     if raw is None or raw.strip() == "":
         return default
     return raw.strip()
+
+
+def _local_api_key(*keys: str, default: str = "EMPTY") -> str:
+    for key in keys:
+        raw = get_env(key)
+        if raw is not None and raw.strip():
+            return raw.strip()
+    return default
 
 
 @dataclass(frozen=True)
@@ -90,27 +107,48 @@ class ProjectConfig:
 
 
 def resolve_cheap_base_url() -> str:
-    """CHEAP_BASE_URL from env, else gx10:8000."""
-    explicit = get_env("CHEAP_BASE_URL")
-    if explicit and explicit.strip():
-        return explicit.strip().rstrip("/")
+    """7B endpoint: CHEAP_BASE_URL_7B, legacy CHEAP_BASE_URL, else gx10:8000."""
+    explicit = first_env("CHEAP_BASE_URL_7B", "CHEAP_BASE_URL")
+    if explicit:
+        return explicit.rstrip("/")
     return CHEAP_BASE_URL_DEFAULT
 
 
 def resolve_mid_base_url() -> str:
-    explicit = get_env("MID_BASE_URL")
-    if explicit and explicit.strip():
-        return explicit.strip().rstrip("/")
+    """9B endpoint: CHEAP_BASE_URL_9B, legacy MID_BASE_URL, else 100.82.97.34:8001."""
+    explicit = first_env("CHEAP_BASE_URL_9B", "MID_BASE_URL")
+    if explicit:
+        return explicit.rstrip("/")
     return MID_BASE_URL_DEFAULT
 
 
+def local_7b_model_id() -> str:
+    return first_env("CHEAP_MODEL_7B", "CHEAP_MODEL") or CHEAP_MODEL_DEFAULT
+
+
+def local_9b_model_id() -> str:
+    return first_env("CHEAP_MODEL_9B", "MID_MODEL") or MID_MODEL_DEFAULT
+
+
 def cheap_base_url_candidates() -> list[str]:
-    """URLs to try for cheap model (gx10, then Tailscale IP)."""
-    cfg_url = get_env("CHEAP_BASE_URL")
+    """URLs to try for 7B (configured URL, gx10, Tailscale IP)."""
+    cfg_url = first_env("CHEAP_BASE_URL_7B", "CHEAP_BASE_URL")
     urls: list[str] = []
-    if cfg_url and cfg_url.strip():
-        urls.append(cfg_url.strip().rstrip("/"))
+    if cfg_url:
+        urls.append(cfg_url.rstrip("/"))
     for u in (CHEAP_BASE_URL_DEFAULT, CHEAP_BASE_URL_IP):
+        if u not in urls:
+            urls.append(u)
+    return urls
+
+
+def mid_base_url_candidates() -> list[str]:
+    """URLs to try for 9B (configured URL, gx10, Tailscale IP)."""
+    cfg_url = first_env("CHEAP_BASE_URL_9B", "MID_BASE_URL")
+    urls: list[str] = []
+    if cfg_url:
+        urls.append(cfg_url.rstrip("/"))
+    for u in (MID_BASE_URL_ALIAS, MID_BASE_URL_DEFAULT):
         if u not in urls:
             urls.append(u)
     return urls
@@ -129,14 +167,14 @@ def load_config(
 
     cheap = CheapModelConfig(
         base_url=resolve_cheap_base_url(),
-        model=get_env("CHEAP_MODEL", CHEAP_MODEL_DEFAULT) or CHEAP_MODEL_DEFAULT,
-        api_key=_api_key_or_empty("CHEAP_API_KEY", "EMPTY"),
+        model=local_7b_model_id(),
+        api_key=_local_api_key("CHEAP_API_KEY_7B", "CHEAP_API_KEY"),
     )
 
     mid = MidModelConfig(
         base_url=resolve_mid_base_url(),
-        model=get_env("MID_MODEL", MID_MODEL_DEFAULT) or MID_MODEL_DEFAULT,
-        api_key=_api_key_or_empty("MID_API_KEY", "EMPTY"),
+        model=local_9b_model_id(),
+        api_key=_local_api_key("CHEAP_API_KEY_9B", "MID_API_KEY"),
     )
 
     or_base = get_env("OPENROUTER_BASE_URL", OPENROUTER_BASE_URL) or OPENROUTER_BASE_URL

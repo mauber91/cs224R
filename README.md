@@ -2,6 +2,8 @@
 
 CS224R final project — Mauricio Berlanga.
 
+**Research log:** [`docs/research_log.md`](docs/research_log.md) — findings, hypotheses, fixes (update after each experiment).
+
 ## Environment (uv)
 
 ```bash
@@ -58,7 +60,12 @@ uv run python scripts/03_supervised_router.py --lambda 0.5
 cd report && pdflatex milestone.tex
 ```
 
-Outputs: `data/mbpp_routing_v0.csv`, `results/baselines.csv`, `results/pareto.pdf`, `report/milestone.pdf`.
+Outputs: `data/mbpp_routing_*.csv`, `data/generations_*.jsonl`, `data/token_ledger.csv`, `results/baselines.csv`, `results/pareto.pdf`, `report/milestone.pdf`.
+
+```bash
+# Token totals + estimated USD (set PRICE_* in .env first)
+uv run python scripts/summarize_tokens.py
+```
 
 ## Layout
 

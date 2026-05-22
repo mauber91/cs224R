@@ -29,9 +29,21 @@ class MBPPTask:
     source_file: str
     split: str
 
-    def full_prompt(self) -> str:
-        """Natural-language task description (model input)."""
-        return self.prompt.strip()
+    def full_prompt(self, *, include_visible_test: bool = True) -> str:
+        """
+        Natural-language task description (model input).
+
+        If ``include_visible_test``, append the first MBPP assertion so the
+        model sees the expected function name and calling convention.
+        """
+        text = self.prompt.strip()
+        if include_visible_test and self.test_list:
+            text += (
+                "\n\nYour solution must pass this example test "
+                "(and additional hidden tests):\n"
+                f"{self.test_list[0]}"
+            )
+        return text
 
     def test_setup_code(self) -> str:
         """Imports / setup run before assertions (MBPP has no separate setup field)."""
