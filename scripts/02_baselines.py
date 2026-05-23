@@ -6,19 +6,23 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from routing.config import load_config, load_env
-from routing.metrics import evaluate_policy, normalize_costs, oracle_metrics
-from routing.plotting import plot_pareto, plot_score_gap
-from routing.policies import (
-    always_cheap,
-    always_expensive,
-    apply_policy,
-    oracle_chooser,
-    prompt_length_heuristic,
-    random_matched_rate,
+from routing.baselines_compute import (
+    EXPLAINER_LAMBDA_VALUES,
+    EXPLAINER_SPOTLIGHT_LAMBDAS,
+    compute_baselines_df,
+)
+from routing.metrics import normalize_costs
+from routing.plotting import (
+    plot_oracle_vs_lambda,
+    plot_pareto,
+    plot_pareto_grid_by_lambda,
+    plot_pareto_oracle_labeled,
+    plot_pareto_spotlight_lambdas,
+    plot_regret_vs_lambda,
+    plot_score_gap,
 )
 from routing.routing_csv import pass_all_rate, prepare_binary_routing_df
 
@@ -65,6 +69,7 @@ def main() -> None:
                 out_csv=RESULTS_DIR / f"baselines_{tag}.csv",
                 out_fig=RESULTS_DIR / f"pareto_{tag}.pdf",
                 gap_fig=RESULTS_DIR / f"score_gap_{tag}.pdf",
+                regret_fig=RESULTS_DIR / f"regret_{tag}.pdf",
             )
         return
 
@@ -74,7 +79,8 @@ def main() -> None:
         cfg=cfg,
         out_csv=args.out_csv,
         out_fig=args.out_fig,
-        gap_fig=RESULTS_DIR / "score_gap_hist.pdf",
+        gap_fig=RESULTS_DIR / "score_gap.pdf",
+        regret_fig=RESULTS_DIR / "regret_vs_lambda.pdf",
     )
 
 
@@ -86,6 +92,7 @@ def run_baselines(
     out_csv: Path,
     out_fig: Path,
     gap_fig: Path,
+    regret_fig: Path,
 ) -> None:
     raw = pd.read_csv(input_path)
     if "cheap_score" not in raw.columns:
@@ -102,40 +109,7 @@ def run_baselines(
         f"expensive={df['expensive_cost_raw'].mean():.6f}"
     )
 
-    median_len = float(df["prompt"].str.len().median())
-    rng = np.random.default_rng(42)
-    records: list[dict] = []
-
-    for lam in cfg.lambda_values:
-        oracle_df = apply_policy(df, oracle_chooser(lam))
-        om = oracle_metrics(df, lam)
-        records.append({"policy": "oracle", "lambda": lam, **om})
-
-        for name, chooser in [
-            ("always_cheap", always_cheap),
-            ("always_expensive", always_expensive),
-        ]:
-            pol_df = apply_policy(df, chooser)
-            records.append({"policy": name, "lambda": lam, **evaluate_policy(pol_df, lam)})
-
-        oracle_rate = om["expensive_call_rate"]
-        pol_df = apply_policy(
-            df,
-            lambda row: random_matched_rate(row, oracle_rate, rng),
-        )
-        records.append(
-            {"policy": "random_matched", "lambda": lam, **evaluate_policy(pol_df, lam)}
-        )
-
-        pol_df = apply_policy(
-            df,
-            lambda row: prompt_length_heuristic(row, median_len),
-        )
-        records.append(
-            {"policy": "prompt_length_heuristic", "lambda": lam, **evaluate_policy(pol_df, lam)}
-        )
-
-    baselines = pd.DataFrame(records)
+    baselines = compute_baselines_df(df, cfg.lambda_values)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     baselines.to_csv(out_csv, index=False)
     print(f"Wrote {out_csv}")
@@ -143,8 +117,40 @@ def run_baselines(
     plot_pareto(baselines, out_fig)
     print(f"Wrote {out_fig}")
 
+    plot_regret_vs_lambda(baselines, regret_fig)
+    print(f"Wrote {regret_fig}")
+
     plot_score_gap(df, gap_fig)
     print(f"Wrote {gap_fig}")
+
+    import shutil
+
+    tag = out_csv.stem.replace("baselines_", "")
+    lambda_dir = RESULTS_DIR / f"lambda_explainer_{tag}"
+    explainer_bl = compute_baselines_df(df, EXPLAINER_LAMBDA_VALUES)
+    spotlight_dir = lambda_dir / "spotlight"
+    if spotlight_dir.exists():
+        shutil.rmtree(spotlight_dir)
+    plot_pareto_oracle_labeled(
+        explainer_bl,
+        lambda_dir / "pareto_oracle_labeled_lambda.pdf",
+        lambdas=EXPLAINER_LAMBDA_VALUES,
+    )
+    plot_pareto_grid_by_lambda(
+        explainer_bl,
+        lambda_dir / "pareto_grid_by_lambda.pdf",
+        lambdas=EXPLAINER_LAMBDA_VALUES,
+    )
+    plot_oracle_vs_lambda(
+        explainer_bl,
+        lambda_dir / "oracle_metrics_vs_lambda.pdf",
+        lambdas=EXPLAINER_LAMBDA_VALUES,
+        x_max=2.05,
+    )
+    plot_pareto_spotlight_lambdas(
+        explainer_bl, spotlight_dir, spotlight=EXPLAINER_SPOTLIGHT_LAMBDAS
+    )
+    print(f"Wrote λ explainer figures (λ∈[0,2]) under {lambda_dir}/")
 
 
 if __name__ == "__main__":
