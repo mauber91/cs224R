@@ -16,8 +16,12 @@ Use this for the milestone/final report (methods pitfalls, ablations) and to avo
 
 | ID | Date | Topic | Status |
 |----|------|-------|--------|
-| [001](#001-low-pass-rates-and-expensive--cheap) | 2026-05-22 | Low pass rates; expensive ≤ cheap | Fixes 1–4 applied; re-run pending |
+| [001](#001-low-pass-rates-and-expensive--cheap) | 2026-05-22 | Low pass rates; expensive ≤ cheap | Superseded by 004–006 (v0 only) |
 | [002](#002-token-usage-ledger) | 2026-05-22 | Token / cost tracking per run | Implemented |
+| [003](#003-six-model-collection-matrix) | 2026-05-22 | 2 local + 4 OpenRouter CSVs | In progress (`collect_all_models.sh`) |
+| [004](#004-expensive-preset-smoke-n30) | 2026-05-22 | OpenRouter head-to-head (30 tasks) | Done |
+| [005](#005-dgx-vllm-dual-serve-tuning) | 2026-05-22 | vLLM + client tuning for 7B/9B | Deployed; locals complete |
+| [006](#006-full-run-early-results-claude) | 2026-05-23 | First full-matrix numbers (Claude CSV) | Claude done; 3 presets pending |
 
 ---
 
@@ -77,7 +81,7 @@ uv run python scripts/01_collect.py --expensive-only --expensive-preset deepseek
 
 ### Outcome
 
-*Pending re-collection after fixes 1–4.*
+v0 numbers only. Superseded by [004](#004-expensive-preset-smoke-n30) (30-task smoke) and [006](#006-full-run-early-results-claude) (full locals + Claude). Fixes 1–4 remain in code for all arms.
 
 ---
 
@@ -106,7 +110,22 @@ uv run python scripts/summarize_tokens.py --jsonl data/generations_v0.jsonl --ap
 
 ### Outcome
 
-*Fill in after setting OpenRouter $/1M rates in `.env` and summarizing the DeepSeek run.*
+*Fill in after full matrix; run `uv run python scripts/summarize_tokens.py`.*
+
+OpenRouter **$/1M token** rates recorded in `.env.example` (2026-05-23):
+
+| Preset | Model | Input | Output |
+|--------|-------|------:|-------:|
+| claude | anthropic/claude-sonnet-4.6 | $3.00 | $15.00 |
+| deepseek | deepseek/deepseek-v4-pro | $0.435 | $0.87 |
+| gpt | openai/gpt-5.3-codex | $1.75 | $14.00 |
+| qwen | qwen/qwen3.7-max | $2.50 | $7.50 |
+
+Locals (7B/9B on Spark): `CHEAP_PRICE_*_7B/_9B = 0` unless amortizing GPU hourly cost.
+
+**Example — Claude pass only** (427 tasks, 52,422 in / 24,685 out from token ledger):
+
+`cost ≈ 52.4k×3/1M + 24.7k×15/1M ≈ $0.53` for the expensive arm of that CSV.
 
 ---
 
@@ -140,27 +159,108 @@ uv run python scripts/01_collect.py --limit 20 --expensive-preset deepseek
 
 ### Outcome
 
-*Pending full `collect_all_models.sh` after local smoke.*
+Full matrix started via `./scripts/collect_all_models.sh --resume`. Locals complete; expensive presets running (see [005](#005-dgx-vllm-dual-serve-tuning), [006](#006-full-run-early-results-claude)).
 
 ---
 
-## 004b — Dual vLLM on DGX Spark
+## 005 — DGX vLLM dual-serve tuning (7B + 9B)
 
 **Date:** 2026-05-22  
-**Tags:** `infra`, `dgx`, `vllm`
+**Tags:** `infra`, `dgx`, `vllm`, `collection`, `latency`
+
+Canonical launch commands: **`docs/dgx_vllm.md`**.
 
 ### Observation
 
-7B and 9B run side-by-side: Coder-7B `:8000` (`gpu-memory-utilization 0.25`, `enforce-eager`, 8K ctx) + Qwen3.5-9B `:8001` (`0.15`, 16K ctx). `/metrics` showed no queueing; 9B slowness was client `max_tokens=1024` fill, not coexistence failure.
+**Initial 9B serve** (coexisting with Coder-7B):
+
+```bash
+# :8001 — first version
+--gpu-memory-utilization 0.15 --max-model-len 16384 --max-num-seqs 8
+# (no prefix cache, thinking default-on)
+```
+
+**Initial 7B serve:**
+
+```bash
+# :8000
+--gpu-memory-utilization 0.25 --max-model-len 8192 --max-num-seqs 4 --enforce-eager
+```
+
+During `collect_all_models.sh` with parallel locals (`--local both`):
+
+| Symptom | 7B | 9B |
+|---------|----|----|
+| tqdm pace | ~5–7 s/task | **~84–168 s/task** (0–2 tasks in 5+ min) |
+| `completion_tokens` in JSONL | ~48 avg | **1024 then 512 on every row** (cap hit) |
+| `/metrics` `num_requests_waiting` | 0 | 0 |
+| `/metrics` TTFT | ~0.15 s | ~0.22 s |
+| `/metrics` e2e latency | ~8.7 s | **~69–84 s** |
+
+**Hypothesis at the time:** GPU contention from parallel threads. **Rejected:** both servers healthy, no queue; 9B had fast TTFT but long decode — runaway generation, not scheduler backlog.
+
+**Root cause:** Qwen3.5 **thinking on by default** + weak respect for `stop=["\n```", ...]` → client filled `max_tokens` (1024, later 512) every request. Not a broken `:8001` endpoint (`curl /v1/models` OK).
 
 ### Action
 
-- Documented launch lines in `docs/dgx_vllm.md`.
-- `MID_MAX_TOKENS=512` for 9B client in `routing/models.py`.
+**1. Final vLLM configs (GB10, both stable ~12.5 tok/s, ~58 GB / 121 GB combined)**
+
+| | **Coder 7B** `:8000` | **Qwen3.5 9B** `:8001` |
+|--|----------------------|-------------------------|
+| `gpu-memory-utilization` | **0.15** | **0.25** |
+| `max-model-len` | **4096** | **4096** |
+| `max-num-seqs` | 4 | 4 |
+| Other | `--enforce-eager` | `--enable-prefix-caching`, `--default-chat-template-kwargs '{"enable_thinking": false}'` |
+
+```bash
+# 7B — final
+python -m vllm.entrypoints.openai.api_server \
+  --model Qwen/Qwen2.5-Coder-7B-Instruct \
+  --port 8000 --host 0.0.0.0 --dtype auto --trust-remote-code \
+  --gpu-memory-utilization 0.15 --max-model-len 4096 --max-num-seqs 4 \
+  --enforce-eager
+
+# 9B — final
+python -m vllm.entrypoints.openai.api_server \
+  --model Qwen/Qwen3.5-9B \
+  --port 8001 --host 0.0.0.0 --dtype auto --trust-remote-code \
+  --gpu-memory-utilization 0.25 --max-model-len 4096 --max-num-seqs 4 \
+  --enable-prefix-caching \
+  --default-chat-template-kwargs '{"enable_thinking": false}'
+```
+
+**2. Client-side (`routing/models.py`)**
+
+| Setting | Value | Why |
+|---------|-------|-----|
+| `MID_MAX_TOKENS` | **256** (was 1024 via `CHEAP_MAX_TOKENS`) | Stop paying for 512+ token ramble when stops fail |
+| `MID_EXTRA_BODY` | `enable_thinking: false` | Per-request backup if server template ignores flag |
+| Parallel locals | `ThreadPoolExecutor` in `01_collect.py` | OK on Spark once 9B decode fixed; `--local-sequential` fallback |
+| `.env` names | `CHEAP_*_7B`, `CHEAP_*_9B` | `routing/config.py` + legacy `CHEAP_*` / `MID_*` fallbacks |
+
+**3. Data hygiene**
+
+Purged all `Qwen/Qwen3.5-9B` rows from `data/generations_all.jsonl` that hit 512/1024 tokens (backup: `generations_all.jsonl.bak`). Re-ran with `--resume`.
+
+**4. Diagnostics commands used**
+
+```bash
+curl -s http://100.82.97.34:8000/metrics | rg 'num_requests_waiting|e2e_request_latency|generation_tokens'
+curl -s http://100.82.97.34:8001/metrics | rg 'num_requests_waiting|e2e_request_latency|generation_tokens'
+```
 
 ### Outcome
 
-Both models stable on GB10 (~58 GB / 121 GB combined). ~12.3 tok/s (7B) and ~12.7 tok/s (9B). Final vLLM flags in `docs/dgx_vllm.md` (7B: 0.15 eager 4K; 9B: 0.25 prefix-cache thinking-off 4K).
+After purge + final vLLM + client caps:
+
+| Arm | Pace | `completion_tokens` | Notes |
+|-----|------|---------------------|--------|
+| 7B | ~2–7 s/task | ~48 avg | Prefix cache ~54% hits on 7B during earlier probe |
+| 9B | **~10 s/task** | **~56 avg** (18–104) | Down from 84–168 s; no longer hits 256 cap every row |
+
+Both models **~12.3–12.7 tok/s** on GB10 when probed under load. Dual-serve is viable for milestone collection.
+
+**Lesson:** For routing experiments, tune **server thinking off + client max_tokens** before blaming dual-serve or GPU util. Raising `gpu-memory-utilization` alone does not fix runaway decode.
 
 ---
 
@@ -189,6 +289,37 @@ uv run python scripts/compare_expensive_models.py --limit 30
 | deepseek | deepseek/deepseek-v4-pro | 70.0% | 4 | 7 |
 
 **Takeaway:** Prefer **qwen** or **gpt** as the expensive arm for routing/Pareto; DeepSeek still weakest on this slice. Next: full collection with both locals + `--all-expensive`.
+
+---
+
+## 006 — Full run early results (Claude CSV)
+
+**Date:** 2026-05-23  
+**Tags:** `results`, `mbpp`, `collection`
+
+### Observation
+
+`./scripts/collect_all_models.sh --resume` completed **locals** (427×7B, 427×9B) and **Claude** expensive pass (~12 min, ~1.7 s/task — legitimate API speed + ~58 output tokens/call, not cache skip). DeepSeek / GPT / Qwen expensive passes still running.
+
+Pass rates on **427 tasks** from `data/mbpp_routing_claude.csv` (`test_score` = fraction of unit tests passed; 3 tests per task):
+
+| Arm | Pass all tests (1.0) | Mean score | Full fail (0) |
+|-----|----------------------|------------|---------------|
+| **Claude Sonnet 4.6** | **91.1%** | 0.940 | 3.5% |
+| **7B Coder** | **78.5%** | 0.831 | 11.9% |
+| **9B Qwen3.5** | **74.5%** | 0.786 | 17.1% |
+
+Compare to v0 ([001](#001-low-pass-rates-and-expensive--cheap)): cheap ~7.7%, expensive DeepSeek ~6.4% — pipeline + vLLM + model matrix fixes moved locals to **~75–79%** and Claude to **~91%**.
+
+### Action
+
+- Logged vLLM journey in [005](#005-dgx-vllm-dual-serve-tuning).
+- After all four `mbpp_routing_{preset}.csv` exist: run `02_baselines.py` per preset (column names `cheap_7b_*`, `cheap_9b_*`).
+- Update `report/milestone.tex` with these pass rates and dual-serve setup.
+
+### Outcome
+
+*In progress — awaiting `mbpp_routing_{deepseek,gpt,qwen}.csv`.*
 
 ---
 
