@@ -14,60 +14,98 @@
 \fancyhf{}
 \fancyhead[C]{CS224R Milestone Report}
 \renewcommand{\headrulewidth}{0.4pt}
-\setlength{\parskip}{0.3em}
-\setlength{\textheight}{9.2in}
+\setlength{\parskip}{0.25em}
+\setlength{\textheight}{9.4in}
 
 \renewcommand{\maketitle}{
   \begin{center}
     {\bf \large Cost-Aware Contextual Bandit Routing for Code Generation}\\[2pt]
-    {\bf Mauricio Berlanga} \quad mberlanga@stanford.edu\\[4pt]
+    {\bf Mauricio Berlanga} \quad mberlanga@stanford.edu\\[2pt]
   \end{center}
 }
 
 \begin{document}
 \maketitle
-\vspace{-0.25cm}
+\vspace{-0.45cm}
 
 \section{Experiments}
-\textbf{Setup:} 427 MBPP-sanitized tasks. \textbf{Cheap:} Qwen2.5-Coder-7B and Qwen3.5-9B on DGX Spark (dual vLLM, :8000/:8001). \textbf{Expensive:} four OpenRouter models (Claude Sonnet 4.6, DeepSeek V4 Pro, GPT-5.3 Codex, Qwen 3.7 Max). Code-only prompt, sandboxed unit tests, reward $R=\text{test\_score}-\lambda\cdot\text{cost}$ with API \$ cost normalized (mean expensive per preset $=1$). Milestone baselines use \textbf{7B vs Qwen 3.7 Max} (best expensive pass rate).
+\textbf{Setup.} 427 MBPP-sanitized tasks; one greedy generation per task per arm ($T{=}0$, $n{=}1$, seed 0), scored in an isolated Python subprocess (\texttt{python -I}, 10\,s timeout). \emph{Mean test pass rate} = fraction of unit tests passed; \emph{all-tests pass} $=1$ iff every assertion passes. \textbf{Cheap arms} (local, vLLM on DGX Spark): Qwen2.5-Coder-7B and Qwen3.5-9B. \textbf{Expensive arms} (OpenRouter): Claude Sonnet 4.6, DeepSeek V4 Pro, GPT-5.3 Codex, Qwen 3.7 Max. Reward $R{=}\text{test\_score}-\lambda\cdot\text{cost}$, with API \$ cost normalized so the mean across the four API arms equals 1; local cost is set to 0 for the headline Pareto. Milestone baselines pair the strongest cheap arm (Qwen2.5-Coder-7B) against the strongest expensive arm (Qwen 3.7 Max).
 
-\begin{figure}[t]
+\vspace{-0.15cm}
+\begin{figure}[h]
+\centering
+\begin{minipage}[c]{0.50\linewidth}
   \centering
-  \includegraphics[width=0.62\linewidth]{../results/pareto.pdf}
-  \vspace{-0.2cm}
-  \caption{Cost--quality tradeoff (7B vs Qwen 3.7 Max; $\lambda$ sweep).}
-  \vspace{-0.25cm}
-\end{figure}
-
-\textbf{Pass@all tests (427 tasks):}
-\begin{center}
-\small
+  \includegraphics[width=\linewidth]{../results/pareto.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.46\linewidth}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcc}
 \toprule
-Arm & Pass@all & Mean test score \\
+Arm & All-pass & Mean score \\
 \midrule
-7B Coder (local) & 78.5\% & 0.83 \\
-9B Qwen3.5 (local) & 74.5\% & 0.79 \\
-Claude Sonnet & 91.1\% & 0.94 \\
+Qwen2.5-Coder-7B & 78.5\% & 0.83 \\
+Qwen3.5-9B & 74.5\% & 0.79 \\
+Claude Sonnet 4.6 & 91.1\% & 0.94 \\
 GPT-5.3 Codex & 94.1\% & 0.96 \\
 \textbf{Qwen 3.7 Max} & \textbf{95.6\%} & \textbf{0.98} \\
-DeepSeek V4 Pro & 65.8\% & 0.68 \\
+DeepSeek V4 Pro$^*$ & 65.8\% & 0.68 \\
 \bottomrule
 \end{tabular}
-\end{center}
+\end{minipage}
+\vspace{-0.1cm}
+\caption{\small Left: cost--quality Pareto on 427 MBPP-sanitized tasks (Qwen2.5-Coder-7B vs.\ Qwen 3.7 Max), oracle frontier swept over $\lambda\in\{0,0.05,0.1,0.2,0.5,1,2,5\}$ vs.\ prompt-only baselines. Right: per-arm quality on the same 427 tasks. $^*$DeepSeek: see footnote below.}
+\vspace{-0.35cm}
+\end{figure}
 
-\textbf{Baselines ($\lambda{=}0.5$, 7B vs Qwen):} always-cheap mean score 0.83 (cost 0); always-expensive 0.98 (cost 1.0); oracle 0.94 score at 0.13 normalized cost (12.9\% expensive calls); prompt-length heuristic 0.92 at 0.59 cost. Full matrix API spend $\approx$\$6.9 (427$\times$4 models). Locals \$0 (Spark).
+\textbf{Routing signal.} Across the swept $\lambda$ grid, the oracle dominates every prompt-only baseline. At $\lambda{=}0.5$ the oracle reaches 0.94 mean test pass rate while escalating on only 12.9\% of tasks (reward regret $0$); always-expensive 0.98 at 100\% (regret 0.40), always-cheap 0.83 at 0\% (regret 0.05), prompt-length heuristic 0.92 at 49.9\% (regret 0.26). One nominally-expensive arm (DeepSeek V4 Pro$^*$, 65.8\% all-pass) underperforms local Qwen2.5-Coder-7B (78.5\%): cost rank $\neq$ quality rank, so a cost-only or always-escalate policy is provably suboptimal here---the router must condition on more than price.
 
 \section{Changes to Hypothesis or Objective}
-\textbf{Original:} Binary contextual bandit, verifier reward on MBPP. \textbf{Revised:} Same $R$; expanded to two local + four API actions; dual-serve Spark infra documented. \textbf{Why:} Real pass rates now show a meaningful cheap--expensive gap (78\% vs 96\%) for routing; DeepSeek underperforms despite low \$/token.
+The reward $R$ is unchanged. Initial findings motivate two refinements: (i) \textbf{extend the action space} from binary $\{\text{cheap},\text{expensive}\}$ to a $\geq 3$-action space over heterogeneous local + API arms, since cost rank $\neq$ quality rank; and (ii) treat the cheap--expensive gap (78\% vs.\ 96\% all-pass) as the routing signal rather than re-checking that it exists.
 
 \section{Next Steps}
 \begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
-  \item Supervised oracle-imitation router on prompt features; extend to 3+ actions (7B/9B/API).
-  \item REINFORCE bandit; regret vs.\ oracle across $\lambda$; bootstrap CIs on Pareto curves.
-  \item EvalPlus / HumanEval+ held-out; \texttt{finish\_reason} logging for API truncation audit.
+  \item Supervised oracle-imitation router on prompt features (length, signature, \texttt{n\_tests}, complexity flags); extend to $\geq 3$ actions $\{$Qwen2.5-Coder-7B, Qwen3.5-9B, API$\}$.
+  \item REINFORCE contextual bandit with variance-reduced baseline; pre-registered metrics: pass rate, expensive-call rate, reward, regret-to-oracle at $\lambda\in\{0,0.05,0.1,0.2,0.5,1,2,5\}$ with paired-bootstrap 95\% CIs.
+  \item EvalPlus / HumanEval+ as held-out generalization split; \texttt{finish\_reason} logging for API-truncation audit; cheap-then-maybe-escalate as a third structural policy.
 \end{enumerate}
+
+\section{Additional Findings}
+\textbf{Pipeline mattered before routing.} An initial v0 run showed $\sim$7\% pass for both arms---mostly from code-extraction bugs, low \texttt{max\_tokens}, and loose prompting---not from MBPP being too easy. After fixes (robust fence parsing, strict system prompt, visible test in prompt, \texttt{max\_tokens=2048} for API), locals rose to 75--79\% and Claude to 91\%.
+
+\textbf{Local infra pitfall.} Qwen3.5-9B appeared stuck at 84--168\,s/task under parallel collection; metrics showed no queue---the model was filling \texttt{max\_tokens} every call with default \emph{thinking} enabled. Disabling thinking server-side plus a 256-token client cap restored $\sim$10\,s/task without dropping dual-serve on the DGX Spark.
+
+\textbf{Token cap audit.} \texttt{EXPENSIVE\_MAX\_TOKENS=2048} does not materially skew Claude (max 914 out) or GPT (94.1\% pass; 4 empty cap-fills only). Qwen 3.7 Max bills the most tokens ($\sim$8$\times$ Claude output) for a $\sim$4\,pp gain over Claude---the cost--quality tradeoff is steep at the top end.
+
+\vspace{-0.1cm}
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Arm & In tok & Out tok & Total & \$/1M in & \$/1M out & Total \$ \\
+\midrule
+Qwen2.5-Coder-7B & 52{,}134 & 18{,}943 & 71{,}077 & 0 & 0 & 0.00 \\
+Qwen3.5-9B & 54{,}674 & 25{,}256 & 79{,}930 & 0 & 0 & 0.00 \\
+Claude Sonnet 4.6 & 52{,}422 & 24{,}685 & 77{,}107 & 3.00 & 15.00 & 0.53 \\
+DeepSeek V4 Pro$^*$ & 49{,}822 & 229{,}800 & 279{,}622 & 0.44 & 0.87 & 0.22 \\
+GPT-5.3 Codex & 49{,}754 & 107{,}599 & 157{,}353 & 1.75 & 14.00 & 1.59 \\
+Qwen 3.7 Max & 53{,}820 & 587{,}624 & 641{,}444 & 2.50 & 7.50 & 4.54 \\
+\midrule
+\multicolumn{6}{l}{\textit{API subtotal (4 models, 427 tasks each)}} & 6.88 \\
+\bottomrule
+\end{tabular}
+\vspace{-0.15cm}
+\caption{\small Token usage and OpenRouter pricing (2026-05-23 model pages). Locals amortized at \$0; API costs from billed \texttt{usage} tokens.}
+\vspace{-0.2cm}
+\end{table}
+
+{\footnotesize $^*$\textbf{DeepSeek V4 Pro.} 21\% of tasks (90/427) returned empty code despite billed tokens. OpenRouter reported completion usage well above the client \texttt{max\_tokens=2048} limit (median 327, max 11{,}000), consistent with hidden reasoning tokens and/or a mismatch between billed usage and extractable code. Either factor could depress measured pass rate relative to the model's on-benchmark capability; we plan to re-run DeepSeek with reduced reasoning to test whether that restores quality.}
+
 \vspace{-0.05cm}
-\textbf{AI Disclosure:} LLM tools for boilerplate/LaTeX; RL design and analysis are my own.
+\textbf{AI Disclosure.} ChatGPT/Claude were used for boilerplate (MBPP loader, sandboxed executor, vLLM client, plotting, LaTeX scaffolding). The contextual-bandit formulation, cost normalization, oracle and baseline definitions, and the analysis are my own.
 
 \end{document}
