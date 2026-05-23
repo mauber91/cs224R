@@ -2,8 +2,8 @@
 """
 Collect MBPP routing data: local models (7B @ :8000, 9B @ :8001) + OpenRouter expensive.
 
-Default: both locals + one expensive preset.
-Use --all-expensive to run all four OpenRouter presets (one CSV each).
+Default: both locals in parallel (:8000 + :8001) + one expensive preset.
+Use --all-expensive for four OpenRouter CSVs. Use --local-sequential to disable parallel locals.
 """
 
 from __future__ import annotations
@@ -11,6 +11,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -81,10 +84,12 @@ def load_jsonl_cache(path: Path) -> dict[str, dict]:
     return cache
 
 
-def append_jsonl(path: Path, record: dict) -> None:
+def append_jsonl(path: Path, record: dict, *, io_lock: threading.Lock | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as f:
-        f.write(json.dumps(record) + "\n")
+    ctx = io_lock if io_lock is not None else nullcontext()
+    with ctx:
+        with path.open("a") as f:
+            f.write(json.dumps(record) + "\n")
 
 
 def score_generation(
@@ -120,6 +125,7 @@ def run_model(
     timeout_s: float,
     resume: bool,
     jsonl_path: Path,
+    io_lock: threading.Lock | None = None,
 ) -> dict:
     key = cache_key(task.task_id, model_label, temperature, seed)
     if resume and key in cache:
@@ -137,8 +143,10 @@ def run_model(
         "seed": seed,
         **payload,
     }
-    cache[key] = record
-    append_jsonl(jsonl_path, record)
+    ctx = io_lock if io_lock is not None else nullcontext()
+    with ctx:
+        cache[key] = record
+        append_jsonl(jsonl_path, record, io_lock=None)
     return record
 
 
@@ -212,6 +220,52 @@ def get_local_rec(
     return cache.get(key)
 
 
+def _local_client_and_label(local_name: str, cfg) -> tuple[object, str]:
+    if local_name == "7b":
+        return cheap_client_with_fallback(), cfg.cheap.model
+    if local_name == "9b":
+        return mid_client_with_fallback(), cfg.mid.model
+    raise ValueError(f"unknown local arm: {local_name}")
+
+
+def _collect_one_local_arm(
+    local_name: str,
+    tasks: list[MBPPTask],
+    *,
+    cfg,
+    cache: dict[str, dict],
+    args,
+    jsonl_path: Path,
+    io_lock: threading.Lock | None,
+    tqdm_position: int,
+) -> int:
+    print(f"local-{local_name}: connecting to vLLM...", flush=True)
+    client, model_label = _local_client_and_label(local_name, cfg)
+    print(f"local-{local_name}: ready ({model_label}), {len(tasks)} tasks", flush=True)
+    done = 0
+    for task in tqdm(
+        tasks,
+        desc=f"local-{local_name}",
+        position=tqdm_position,
+        leave=True,
+        miniters=1,
+    ):
+        run_model(
+            client,
+            task,
+            temperature=args.temperature,
+            cache=cache,
+            model_label=model_label,
+            seed=args.seed,
+            timeout_s=cfg.timeout_s,
+            resume=args.resume,
+            jsonl_path=jsonl_path,
+            io_lock=io_lock,
+        )
+        done += 1
+    return done
+
+
 def collect_locals(
     tasks: list[MBPPTask],
     *,
@@ -221,25 +275,49 @@ def collect_locals(
     args,
     jsonl_path: Path,
 ) -> None:
-    clients: list[tuple[str, object, str]] = []
-    if "7b" in local_set:
-        clients.append(("7b", cheap_client_with_fallback(), cfg.cheap.model))
-    if "9b" in local_set:
-        clients.append(("9b", mid_client_with_fallback(), cfg.mid.model))
+    arm_names = [n for n in ("7b", "9b") if n in local_set]
+    if not arm_names:
+        return
 
-    for local_name, client, model_label in clients:
-        for task in tqdm(tasks, desc=f"local-{local_name}"):
-            run_model(
-                client,
-                task,
-                temperature=args.temperature,
-                cache=cache,
-                model_label=model_label,
-                seed=args.seed,
-                timeout_s=cfg.timeout_s,
-                resume=args.resume,
-                jsonl_path=jsonl_path,
-            )
+    parallel = len(arm_names) > 1 and not getattr(args, "local_sequential", False)
+    if parallel:
+        print(
+            f"Local collection: {len(arm_names)} threads in parallel "
+            "(7B :8000 + 9B :8001); each connects inside its thread"
+        )
+        io_lock = threading.Lock()
+        with ThreadPoolExecutor(max_workers=len(arm_names)) as pool:
+            futures = {
+                pool.submit(
+                    _collect_one_local_arm,
+                    local_name,
+                    tasks,
+                    cfg=cfg,
+                    cache=cache,
+                    args=args,
+                    jsonl_path=jsonl_path,
+                    io_lock=io_lock,
+                    tqdm_position=i,
+                ): local_name
+                for i, local_name in enumerate(arm_names)
+            }
+            for fut in as_completed(futures):
+                name = futures[fut]
+                n = fut.result()
+                print(f"Finished local-{name}: {n} tasks", flush=True)
+        return
+
+    for local_name in arm_names:
+        _collect_one_local_arm(
+            local_name,
+            tasks,
+            cfg=cfg,
+            cache=cache,
+            args=args,
+            jsonl_path=jsonl_path,
+            io_lock=None,
+            tqdm_position=0,
+        )
 
 
 def collect_one_expensive_pass(
@@ -345,6 +423,11 @@ def main() -> None:
         "--local-only",
         action="store_true",
         help="Only run local models (7B/9B), no OpenRouter",
+    )
+    p.add_argument(
+        "--local-sequential",
+        action="store_true",
+        help="Run 7B then 9B serially (default: parallel when both are selected)",
     )
     p.add_argument("--expensive-only", action="store_true")
     p.add_argument("--resume", action="store_true")

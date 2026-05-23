@@ -44,6 +44,9 @@ CODE_SYSTEM_PROMPT = (
 )
 
 CHEAP_MAX_TOKENS = 1024
+# 9B (Qwen3.5): thinking on by default + weak stop → hits cap; use 256 + enable_thinking=False.
+MID_MAX_TOKENS = 256
+MID_EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": False}}
 EXPENSIVE_MAX_TOKENS = 2048
 
 # Stop after the model closes its code block (reduces trailing prose).
@@ -88,7 +91,12 @@ class OpenAICompatibleModelClient:
         self.cost_per_1k_input = cost_per_1k_input
         self.cost_per_1k_output = cost_per_1k_output
         key = api_key if api_key and api_key != "EMPTY" else "sk-no-key-required"
-        self._client = OpenAI(base_url=base_url.rstrip("/"), api_key=key)
+        # Avoid hung threads when a vLLM port is down (parallel local collection).
+        self._client = OpenAI(
+            base_url=base_url.rstrip("/"),
+            api_key=key,
+            timeout=300.0,
+        )
 
     def check_connectivity(self) -> list[str]:
         """List model IDs from /v1/models; raises on connection failure."""
@@ -103,6 +111,7 @@ class OpenAICompatibleModelClient:
         max_tokens: int = CHEAP_MAX_TOKENS,
         system: str | None = None,
         stop: list[str] | None = CODE_STOP_SEQUENCES,
+        extra_body: dict | None = None,
     ) -> GenerationResult:
         sys_msg = system or CODE_SYSTEM_PROMPT
         t0 = time.perf_counter()
@@ -117,6 +126,8 @@ class OpenAICompatibleModelClient:
         }
         if stop:
             kwargs["stop"] = stop
+        if extra_body:
+            kwargs["extra_body"] = extra_body
         resp = self._client.chat.completions.create(**kwargs)
         latency = time.perf_counter() - t0
         choice = resp.choices[0]
@@ -148,12 +159,25 @@ def cheap_client_from_config(cfg: CheapModelConfig | None = None) -> OpenAICompa
     )
 
 
-def _patch_expensive_generate(client: OpenAICompatibleModelClient, max_tokens: int) -> None:
-    """Bind higher max_tokens on expensive client instances."""
+def _patch_generate_defaults(
+    client: OpenAICompatibleModelClient,
+    *,
+    max_tokens: int,
+    extra_body: dict | None = None,
+) -> None:
+    """Bind default max_tokens (and optional extra_body) on client instances."""
     orig = client.generate
 
     def generate(*args, **kwargs):
         kwargs.setdefault("max_tokens", max_tokens)
+        if extra_body:
+            eb = kwargs.setdefault("extra_body", {})
+            for key, val in extra_body.items():
+                if key == "chat_template_kwargs" and isinstance(val, dict):
+                    ctk = eb.setdefault("chat_template_kwargs", {})
+                    ctk.update(val)
+                else:
+                    eb[key] = val
         return orig(*args, **kwargs)
 
     client.generate = generate  # type: ignore[method-assign]
@@ -173,18 +197,22 @@ def expensive_client_from_config(
         cost_per_1k_input=0.0,
         cost_per_1k_output=0.0,
     )
-    _patch_expensive_generate(client, max_tokens)
+    _patch_generate_defaults(client, max_tokens=max_tokens)
     return client
 
 
 def mid_client_from_config(cfg: MidModelConfig | None = None) -> OpenAICompatibleModelClient:
     if cfg is None:
         cfg = load_config(require_openrouter=False).mid
-    return OpenAICompatibleModelClient(
+    client = OpenAICompatibleModelClient(
         base_url=cfg.base_url,
         api_key=cfg.api_key,
         model=cfg.model,
     )
+    _patch_generate_defaults(
+        client, max_tokens=MID_MAX_TOKENS, extra_body=MID_EXTRA_BODY
+    )
+    return client
 
 
 def client_with_url_fallback(
@@ -227,9 +255,13 @@ def mid_client_with_fallback() -> OpenAICompatibleModelClient:
     from routing.config import mid_base_url_candidates
 
     cfg = load_config(require_openrouter=False)
-    return client_with_url_fallback(
+    client = client_with_url_fallback(
         urls=mid_base_url_candidates(),
         api_key=cfg.mid.api_key,
         model=cfg.mid.model,
         label="mid model (Qwen3.5-9B @ :8001)",
     )
+    _patch_generate_defaults(
+        client, max_tokens=MID_MAX_TOKENS, extra_body=MID_EXTRA_BODY
+    )
+    return client

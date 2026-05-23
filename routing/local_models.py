@@ -46,7 +46,7 @@ def add_local_model_arguments(parser: argparse.ArgumentParser) -> None:
         nargs="+",
         choices=[*LOCAL_PRESET_NAMES, "both"],
         default=["both"],
-        help="Which local models to run: 7b (:8000), 9b (:8001), or both (default)",
+        help="Which local models to run: 7b (:8000), 9b (:8001), or both (default; parallel)",
     )
     group.add_argument(
         "--list-local-presets",

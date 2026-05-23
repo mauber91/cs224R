@@ -122,7 +122,7 @@ Milestone routing should compare **two local tiers** (cheap code 7B on :8000, Qw
 ### Action
 
 - `routing/local_models.py`: `--local both|7b|9b`; CSV columns `cheap_7b_*`, `cheap_9b_*`.
-- `scripts/01_collect.py`: locals once → shared `data/generations_all.jsonl`; expensive pass per preset; `--all-expensive` → four CSVs.
+- `scripts/01_collect.py`: locals once → shared `data/generations_all.jsonl`; **7B + 9B in parallel** (`ThreadPoolExecutor`, `--local-sequential` to opt out); expensive pass per preset; `--all-expensive` → four CSVs.
 - `scripts/collect_all_models.sh`: caffeinated full matrix run.
 - Token roles: `local_7b`, `local_9b` in `token_usage.py`.
 
@@ -141,6 +141,26 @@ uv run python scripts/01_collect.py --limit 20 --expensive-preset deepseek
 ### Outcome
 
 *Pending full `collect_all_models.sh` after local smoke.*
+
+---
+
+## 004b — Dual vLLM on DGX Spark
+
+**Date:** 2026-05-22  
+**Tags:** `infra`, `dgx`, `vllm`
+
+### Observation
+
+7B and 9B run side-by-side: Coder-7B `:8000` (`gpu-memory-utilization 0.25`, `enforce-eager`, 8K ctx) + Qwen3.5-9B `:8001` (`0.15`, 16K ctx). `/metrics` showed no queueing; 9B slowness was client `max_tokens=1024` fill, not coexistence failure.
+
+### Action
+
+- Documented launch lines in `docs/dgx_vllm.md`.
+- `MID_MAX_TOKENS=512` for 9B client in `routing/models.py`.
+
+### Outcome
+
+Both models stable on GB10 (~58 GB / 121 GB combined). ~12.3 tok/s (7B) and ~12.7 tok/s (9B). Final vLLM flags in `docs/dgx_vllm.md` (7B: 0.15 eager 4K; 9B: 0.25 prefix-cache thinking-off 4K).
 
 ---
 
