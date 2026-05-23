@@ -18,10 +18,11 @@ Use this for the milestone/final report (methods pitfalls, ablations) and to avo
 |----|------|-------|--------|
 | [001](#001-low-pass-rates-and-expensive--cheap) | 2026-05-22 | Low pass rates; expensive ≤ cheap | Superseded by 004–006 (v0 only) |
 | [002](#002-token-usage-ledger) | 2026-05-22 | Token / cost tracking per run | Implemented |
-| [003](#003-six-model-collection-matrix) | 2026-05-22 | 2 local + 4 OpenRouter CSVs | In progress (`collect_all_models.sh`) |
+| [003](#003-six-model-collection-matrix) | 2026-05-22 | 2 local + 4 OpenRouter CSVs | Done |
 | [004](#004-expensive-preset-smoke-n30) | 2026-05-22 | OpenRouter head-to-head (30 tasks) | Done |
 | [005](#005-dgx-vllm-dual-serve-tuning) | 2026-05-22 | vLLM + client tuning for 7B/9B | Deployed; locals complete |
-| [006](#006-full-run-early-results-claude) | 2026-05-23 | First full-matrix numbers (Claude CSV) | Claude done; 3 presets pending |
+| [006](#006-full-run-early-results-claude) | 2026-05-23 | Full matrix pass rates | Done (4 CSVs) |
+| [007](#007-expensive-max_tokens-truncation-audit) | 2026-05-23 | `EXPENSIVE_MAX_TOKENS=2048` skew check | Done — cap not material for Claude/GPT |
 
 ---
 
@@ -299,7 +300,7 @@ uv run python scripts/compare_expensive_models.py --limit 30
 
 ### Observation
 
-`./scripts/collect_all_models.sh --resume` completed **locals** (427×7B, 427×9B) and **Claude** expensive pass (~12 min, ~1.7 s/task — legitimate API speed + ~58 output tokens/call, not cache skip). DeepSeek / GPT / Qwen expensive passes still running.
+`./scripts/collect_all_models.sh --resume` completed **locals** (427×7B, 427×9B) and all four expensive passes. Claude ~12 min (~1.7 s/task); see [007](#007-expensive-max_tokens-truncation-audit) for cap analysis.
 
 Pass rates on **427 tasks** from `data/mbpp_routing_claude.csv` (`test_score` = fraction of unit tests passed; 3 tests per task):
 
@@ -319,7 +320,69 @@ Compare to v0 ([001](#001-low-pass-rates-and-expensive--cheap)): cheap ~7.7%, ex
 
 ### Outcome
 
-*In progress — awaiting `mbpp_routing_{deepseek,gpt,qwen}.csv`.*
+Full matrix complete — four CSVs at 427 rows each. Baselines: `uv run python scripts/02_baselines.py --all-presets --cheap-arm 7b` → `results/baselines_{preset}.csv`, `pareto_qwen.pdf` copied to `results/pareto.pdf`. Report recompiled with real numbers.
+
+| Expensive preset | Pass all tests | Mean score |
+|------------------|----------------|------------|
+| qwen | **95.6%** | 0.979 |
+| gpt | **94.1%** | 0.964 |
+| claude | **91.1%** | 0.940 |
+| deepseek | **65.8%** | 0.682 |
+
+Locals (same across CSVs): 7B **78.5%**, 9B **74.5%** pass@all.
+
+**Baselines (7B vs Qwen, $\lambda=0.5$):** oracle mean score 0.94 @ 0.13 norm.\ cost; always-cheap 0.83; always-expensive 0.98; prompt-length 0.92 @ 0.59 cost.
+
+**API spend (427 tasks × 4):** Claude \$0.53, DeepSeek \$0.22, GPT \$1.59, Qwen \$4.54 (total $\approx$\$6.9).
+
+Truncation audit: [007](#007-expensive-max_tokens-truncation-audit).
+
+---
+
+## 007 — Expensive `max_tokens` truncation audit
+
+**Date:** 2026-05-23  
+**Tags:** `data-quality`, `openrouter`, `tokens`, `max_tokens`
+
+### Observation
+
+Concern that **`EXPENSIVE_MAX_TOKENS=2048`** (`routing/models.py`) truncates expensive models mid-function and **skews pass rates**, especially GPT-5.3-codex (high billed output vs Claude).
+
+Client sends `max_tokens=2048` to OpenRouter; we store `completion_tokens` from `usage` and visible text from `message.content` only.
+
+### Audit (427 tasks × 4 expensive models, `generations_all.jsonl`)
+
+**Summary table** — “at cap” = `completion_tokens ≥ 2040`:
+
+| Model | At cap | ≥1024 tok | Empty code | Pass@all (all) | Pass@all (below cap) | Pass@all (at cap) | Median out | Max out |
+|-------|--------|-----------|------------|--------------|----------------------|-------------------|------------|---------|
+| **Claude Sonnet** | **0** | 0 | 0 | 91.1% | 91.1% | — | 39 | 914 |
+| **GPT-5.3-codex** | **4** (0.9%) | 12 | **4** | 94.1% | **95.0%** | **0%** | 165 | 2048 |
+| **DeepSeek v4** | 20 | 56 | **90** (21%) | 65.8% | 67.6% | 30.0% | 327 | 11000 |
+| **Qwen 3.7-max** | 64 | 180 | 0 | 95.6% | 97.0% | 87.5% | 883 | 55313 |
+
+**GPT cap-hit tasks** (all empty `raw_text` / `code`, score 0, billed 2048 tokens): **430, 229, 802, 617**. Failure mode is **empty response**, not visible mid-code truncation.
+
+**Heuristic truncation check** (GPT tasks with ≥1000 tokens and non-empty code, n=9): code ends with normal `return` statements; **0** looked syntactically cut off.
+
+**OpenRouter quirk:** DeepSeek/Qwen often report **`completion_tokens` ≫ 2048** (e.g. 11k, 55k) despite client `max_tokens=2048` — billed usage is not a hard “stopped at client cap” indicator. May include hidden/reasoning tokens.
+
+### Hypothesis
+
+1. **Claude / GPT on MBPP:** 2048 is **generous** for single-function tasks (Claude max 914 out; median 39). Cap is **not** the dominant skew.
+2. **GPT vs Claude token gap:** mostly **verbosity** (median 165 vs 39 out) + **4 empty 2048-token calls**, not widespread truncation of otherwise-good code.
+3. **DeepSeek:** **21% empty codes** hurt scores far more than cap; separate pipeline/model issue ([001](#001-low-pass-rates-and-expensive--cheap) echoes).
+4. **Qwen:** high token counts but **0 empty**; pass@all still **95.6%** — cap not clearly limiting quality.
+
+### Action
+
+- **Report claim:** 2048 is adequate for milestone MBPP; note GPT empty-cap edge case (4 tasks) and DeepSeek empty-rate.
+- **Optional follow-up:** re-run tasks 430, 229, 802, 617 with `max_tokens=4096` + log `finish_reason` (low priority; ≤0.9% of GPT tasks).
+- **Future:** store `finish_reason` in JSONL for expensive calls.
+
+### Outcome
+
+**2048 does not materially skew Claude/GPT pass rates** on this run. Largest quality hits: GPT **4 empty cap fills** (−~0.9% pass vs below-cap GPT), DeepSeek **90 empties**. Token/cost story unchanged: GPT ~4× Claude output tokens ([002](#002-token-usage-ledger) pricing).
 
 ---
 

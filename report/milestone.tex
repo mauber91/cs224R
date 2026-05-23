@@ -29,25 +29,43 @@
 \vspace{-0.25cm}
 
 \section{Experiments}
-\textbf{Setup:} End-to-end pipeline on 427 MBPP-sanitized tasks: cheap codegen via DGX Spark vLLM (\texttt{gx10:8000}), expensive via OpenRouter, Python extraction, sandboxed unit-test scoring. Reward $R=\text{test\_score}-\lambda\cdot\text{cost}$ with normalized cost (mean expensive$=1$). Milestone run validates harness (reference expensive proxy + cheap stub); live gx10/OpenRouter collection is next.
+\textbf{Setup:} 427 MBPP-sanitized tasks. \textbf{Cheap:} Qwen2.5-Coder-7B and Qwen3.5-9B on DGX Spark (dual vLLM, :8000/:8001). \textbf{Expensive:} four OpenRouter models (Claude Sonnet 4.6, DeepSeek V4 Pro, GPT-5.3 Codex, Qwen 3.7 Max). Code-only prompt, sandboxed unit tests, reward $R=\text{test\_score}-\lambda\cdot\text{cost}$ with API \$ cost normalized (mean expensive per preset $=1$). Milestone baselines use \textbf{7B vs Qwen 3.7 Max} (best expensive pass rate).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.62\linewidth]{../results/pareto.pdf}
   \vspace{-0.2cm}
-  \caption{Cost--pass tradeoff (validation; $\lambda{=}0.5$).}
+  \caption{Cost--quality tradeoff (7B vs Qwen 3.7 Max; $\lambda$ sweep).}
   \vspace{-0.25cm}
 \end{figure}
 
-\textbf{Results:} 10/10 reference solutions pass tests. Validation ($N{=}427$): always-cheap 0\% pass; always-expensive proxy 100\%; oracle $\approx$ expensive when cheap fails. Prompt-length heuristic: $\sim$50\% pass at $\sim$0.5 cost. Confirms metrics; real model gap TBD after \texttt{01\_collect.py}.
+\textbf{Pass@all tests (427 tasks):}
+\begin{center}
+\small
+\begin{tabular}{lcc}
+\toprule
+Arm & Pass@all & Mean test score \\
+\midrule
+7B Coder (local) & 78.5\% & 0.83 \\
+9B Qwen3.5 (local) & 74.5\% & 0.79 \\
+Claude Sonnet & 91.1\% & 0.94 \\
+GPT-5.3 Codex & 94.1\% & 0.96 \\
+\textbf{Qwen 3.7 Max} & \textbf{95.6\%} & \textbf{0.98} \\
+DeepSeek V4 Pro & 65.8\% & 0.68 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Baselines ($\lambda{=}0.5$, 7B vs Qwen):} always-cheap mean score 0.83 (cost 0); always-expensive 0.98 (cost 1.0); oracle 0.94 score at 0.13 normalized cost (12.9\% expensive calls); prompt-length heuristic 0.92 at 0.59 cost. Full matrix API spend $\approx$\$6.9 (427$\times$4 models). Locals \$0 (Spark).
 
 \section{Changes to Hypothesis or Objective}
-\textbf{Original:} Binary contextual bandit, verifier reward on MBPP. \textbf{Revised:} Same $R$; add multi-model actions, cheap-then-escalate, HumanEval+/EvalPlus held-out, $\text{cost}_{\text{exp}}{=}1$. \textbf{Why:} Hardware enables richer routing; MBPP may compress model gap.
+\textbf{Original:} Binary contextual bandit, verifier reward on MBPP. \textbf{Revised:} Same $R$; expanded to two local + four API actions; dual-serve Spark infra documented. \textbf{Why:} Real pass rates now show a meaningful cheap--expensive gap (78\% vs 96\%) for routing; DeepSeek underperforms despite low \$/token.
 
 \section{Next Steps}
 \begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
-  \item Collect on gx10 + OpenRouter; supervised oracle-imitation + REINFORCE bandit.
-  \item Pareto over $\lambda\in\{0,0.1,0.5,1,2\}$; regret-to-oracle; bootstrap CIs.
+  \item Supervised oracle-imitation router on prompt features; extend to 3+ actions (7B/9B/API).
+  \item REINFORCE bandit; regret vs.\ oracle across $\lambda$; bootstrap CIs on Pareto curves.
+  \item EvalPlus / HumanEval+ held-out; \texttt{finish\_reason} logging for API truncation audit.
 \end{enumerate}
 \vspace{-0.05cm}
 \textbf{AI Disclosure:} LLM tools for boilerplate/LaTeX; RL design and analysis are my own.
