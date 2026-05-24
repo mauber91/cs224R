@@ -104,38 +104,40 @@ $\lambda$ & Esc.\ rate & Mean score & Avg.\ cost & Reward \\
 5 & 0.0\% & 0.83 & 0.00 & 0.83 \\
 \bottomrule
 \end{tabular}
-\caption{\small Oracle routing balance across cost penalties. As $\lambda$ increases, the oracle escalates less often, showing that the routing objective creates a tunable cost-quality frontier rather than a single fixed policy.}
+\caption{\small Oracle routing balance across cost penalties. As $\lambda$ increases, the oracle escalates less often, showing that the routing objective creates a tunable cost-quality frontier rather than a single fixed policy. At low $\lambda$, escalation is rewarded because quality dominates cost. At higher $\lambda$, the oracle prefers cheap except where expensive quality gain justifies cost.}
 \label{tab:oracle-balance}
 \vspace{-0.35cm}
 \end{table}
 
-\noindent This table makes the class balance of the routing problem explicit. At low $\lambda$, escalation is rewarded because quality dominates cost. At higher $\lambda$, the oracle increasingly prefers the cheap arm except on tasks where the expensive model's quality gain is large enough to justify its cost.
-
 \section{Changes to Hypothesis or Objective}
-The reward $R$ is unchanged. Initial findings motivate two refinements: (i) \textbf{consider a secondary $\geq 3$-action experiment} after first completing the binary learned-router experiment, since cost rank $\neq$ quality rank among heterogeneous arms, and (ii) treat the cheap--expensive gap (78\% vs.\ 96\% all-pass) as the routing signal rather than re-checking that it exists.
+\textbf{Status.} The core hypothesis and objective are \textbf{unchanged}. The project still asks whether a cost-aware contextual bandit can route MBPP tasks between a cheap local model and a stronger API model using reward $R{=}\text{test\_score}-\lambda\cdot\text{cost}$.
+
+\textbf{Why initial findings support the original direction.} The logged dataset on 427 tasks and oracle analysis confirm a real routing opportunity. Oracle routing at $\lambda{=}0.5$ reaches 0.94 pass on 12.9\% escalation and dominates all prompt-only baselines. v0 extraction bugs and DeepSeek quality anomalies were operational surprises, not evidence against the routing premise.
+
+\textbf{Minor refinements only.} Reward $R$ is unchanged. Two scope adjustments: (i) complete the binary learned-router experiment before any secondary $\geq 3$-action extension, and (ii) treat the cheap--expensive gap as the routing signal rather than re-checking that it exists.
 
 \section{Next Steps}
 \begin{enumerate}[leftmargin=*,itemsep=0pt,topsep=1pt]
-  \item Supervised oracle-imitation router on prompt features (length, signature, \texttt{n\_tests}, complexity flags), then extend to $\geq 3$ actions $\{$Qwen2.5-Coder-7B, Qwen3.5-9B, API$\}$.
-  \item REINFORCE contextual bandit with variance-reduced baseline and pre-registered metrics: pass rate, expensive-call rate, reward, regret-to-oracle at $\lambda\in\{0,0.05,0.1,0.2,0.5,1,2,5\}$ with paired-bootstrap 95\% CIs.
-  \item EvalPlus / HumanEval+ as held-out generalization split, \texttt{finish\_reason} logging for API-truncation audit, and cheap-then-maybe-escalate as a third structural policy.
+  \item Supervised oracle-imitation router on prompt features (length, signature, \texttt{n\_tests}, complexity flags).
+  \item REINFORCE contextual bandit with variance-reduced baseline at pre-registered $\lambda\in\{0,0.05,0.1,0.2,0.5,1,2,5\}$ with paired-bootstrap 95\% CIs.
+  \item EvalPlus / HumanEval+ held-out split, \texttt{finish\_reason} logging, and cheap-then-maybe-escalate baseline.
 \end{enumerate}
+\textbf{Scope and risks.} Remaining work is realistic for one person because the evaluation harness and logged dataset already exist. Main risks are sparse oracle labels (343/427 tied scores), API spend for remaining expensive calls, and generalization beyond MBPP. Mitigations are class-weighted training, a fixed $\lambda$ grid, and a held-out EvalPlus split.
+
+\section{Team Contributions}
+\textbf{Mauricio Berlanga (solo).} Harness, data collection, baselines/oracle analysis, figures, report. Planned: supervised router, REINFORCE, HumanEval+, bootstrap CIs.
 
 \section{Additional Findings}
 \vspace{-0.2cm}
-\textbf{Pipeline mattered before routing.} An initial v0 run showed $\sim$7\% pass for both arms, mostly from code-extraction bugs, low \texttt{max\_tokens}, and loose prompting, not from MBPP being too easy. After fixes (robust fence parsing, strict system prompt, visible test in prompt, \texttt{max\_tokens=2048} for API), locals rose to 75--79\% and Claude to 91\%.
+\textbf{Pipeline and infra.} An initial v0 run showed ${\sim}7\%$ pass from extraction and token-limit bugs, not benchmark difficulty. After fixes, locals rose to 75--79\% pass. Qwen3.5-9B latency (${\sim}$84--168\,s/task) was caused by default \emph{thinking} filling \texttt{max\_tokens}, fixed by disabling thinking and capping output tokens.
 
-\textbf{Local infra pitfall.} Qwen3.5-9B appeared stuck at 84--168\,s/task under parallel collection. Metrics showed no queue, and the model was filling \texttt{max\_tokens} every call with default \emph{thinking} enabled. Disabling thinking server-side plus a 256-token client cap restored $\sim$10\,s/task without dropping dual-serve on the DGX Spark.
-
-\textbf{Token cap audit.} \texttt{EXPENSIVE\_MAX\_TOKENS=2048} does not materially skew Claude (max 914 out) or GPT (94.1\% pass with 4 empty cap-fills only). Qwen 3.7 Max bills the most tokens ($\sim$8$\times$ Claude output) for a $\sim$4\,pp gain over Claude. The cost--quality tradeoff is steep at the top end.
-
-\enlargethispage{2\baselineskip}
+\enlargethispage{4\baselineskip}
 \begin{table}[!ht]
 \centering
 \caption{\small Token usage and OpenRouter pricing (2026-05-23 model pages). Locals amortized at \$0. API costs from billed \texttt{usage} tokens.}
 \label{tab:tokens}
-\small
-\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrrrrrr}
 \toprule
 Arm & In tok & Out tok & Total & \$/1M in & \$/1M out & Total \$ \\
@@ -150,9 +152,10 @@ Qwen 3.7 Max & 53{,}820 & 587{,}624 & 641{,}444 & 2.50 & 7.50 & 4.54 \\
 \multicolumn{6}{l}{\textit{API subtotal (4 models, 427 tasks each)}} & 6.88 \\
 \bottomrule
 \end{tabular}
+\vspace{-0.2cm}
 \end{table}
 
 \enlargethispage{1.5\baselineskip}
-{\footnotesize $^*$\textbf{DeepSeek V4 Pro (diagnostic only).} 21\% of tasks (90/427) returned empty code despite billed tokens. OpenRouter reported completion usage well above the client \texttt{max\_tokens=2048} limit (median 327, max 11{,}000), consistent with hidden reasoning tokens and/or a mismatch between billed usage and extractable code. This arm is not used in milestone routing conclusions. A re-run with reduced reasoning is being considered for the final report. \textbf{AI Disclosure.} ChatGPT/Claude were used for boilerplate (Sandboxed executor, vLLM client, plotting, LaTeX scaffolding). The contextual-bandit formulation, cost normalization, MBPP spripts, oracle and baseline definitions, and the analysis are my own.}
+{\footnotesize $^*$DeepSeek: diagnostic only (empty-code anomalies on 21\% of tasks). Not used in milestone routing conclusions. \textbf{AI Disclosure.} ChatGPT/Claude used for boilerplate only. Bandit formulation, cost model, MBPP scripts, experiments, and analysis are my own.}
 
 \end{document}
