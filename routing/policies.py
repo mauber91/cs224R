@@ -41,6 +41,37 @@ def apply_policy(
     return out
 
 
+def apply_cheap_then_escalate(
+    df: pd.DataFrame,
+    *,
+    visible_score_col: str = "cheap_visible_score",
+    min_visible_score: float = 1.0,
+    score_suffix: str = "hidden_score",
+) -> pd.DataFrame:
+    """
+    Run cheap first, then add the expensive arm iff the cheap verifier fails.
+
+    Unlike ``apply_policy``, escalation pays for both generations because this
+    is a sequential cascade rather than a prompt-only model choice.
+    """
+    out = df.copy()
+    actions = (out[visible_score_col].astype(float) < min_visible_score).astype(int)
+    cheap_score_col = f"cheap_{score_suffix}"
+    expensive_score_col = f"expensive_{score_suffix}"
+    out["action"] = actions
+    out["score"] = np.where(
+        actions == ACTION_EXPENSIVE,
+        out[expensive_score_col],
+        out[cheap_score_col],
+    )
+    out["cost_norm"] = out["cheap_cost_norm"] + np.where(
+        actions == ACTION_EXPENSIVE,
+        out["expensive_cost_norm"],
+        0.0,
+    )
+    return out
+
+
 def always_cheap(_: pd.Series) -> int:
     return ACTION_CHEAP
 

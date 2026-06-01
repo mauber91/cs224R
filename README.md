@@ -56,6 +56,10 @@ uv run python scripts/build_validation_dataset.py
 uv run python scripts/02_baselines.py
 uv run python scripts/03_supervised_router.py --lambda 0.5
 
+# Leakage-safe verifier-aware analysis from cached generations
+HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 \
+  uv run python scripts/04_rescore_visible_hidden.py
+
 # 4. Report PDF
 cd report && pdflatex milestone.tex
 ```
@@ -76,3 +80,54 @@ uv run python scripts/summarize_tokens.py
 | `data/` | Generated datasets (gitignored CSV/JSONL) |
 | `results/` | Figures and metric tables |
 | `report/` | Milestone / final LaTeX |
+
+## Expanded final-project direction
+
+See [`docs/expanded_project_plan.md`](docs/expanded_project_plan.md) for the
+verifier-aware multi-tier routing roadmap. The first cached-data extensions are:
+
+```bash
+# Logistic oracle-imitation router across the registered lambda grid
+uv run python scripts/03_supervised_router.py \
+  --input data/mbpp_routing_qwen.csv \
+  --cheap-arm 7b
+
+# Visible verifier test separated from held-out MBPP assertions
+HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 \
+  uv run python scripts/04_rescore_visible_hidden.py
+
+# Cached three-arm oracle: local 7B, local 9B, API
+uv run python scripts/05_multiarm_oracle.py
+
+# Small nonlinear prompt-only baseline, five seeds
+uv run python scripts/06_supervised_mlp_router.py
+
+# Learned three-arm prompt-only router, five seeds
+uv run python scripts/07_supervised_multiarm_mlp_router.py
+
+# Export leakage-safe semantic-router data and fine-tune the 149M primary router
+uv run python scripts/08_export_router_dataset.py --mode verifier-binary --lambda 0.5
+uv run python scripts/09_train_modernbert_router.py \
+  --dataset-dir data/router_datasets/verifier-binary/lambda_0p5
+
+# Pinned Modal L40S version; persists model artifacts to cs224r-routing-artifacts
+modal run cloud/modal_train_modernbert.py
+
+# Primary small-LM router direction: LoRA SFT Qwen3.5-0.8B, then compare 2B
+# ModernBERT remains the efficient encoder baseline.
+
+# Modal GPU smoke test and EvalPlus integration notes
+modal run cloud/modal_gpu_smoke.py
+```
+
+Generated outputs:
+
+- `results/supervised_router.csv`
+- `data/mbpp_visible_hidden_qwen.csv`
+- `results/cheap_then_escalate.csv`
+- `results/multiarm_oracle.csv`
+- `results/supervised_mlp_router.csv`
+- `results/supervised_multiarm_mlp_router.csv`
+
+See [`docs/evalplus_modal.md`](docs/evalplus_modal.md) before spending Modal
+credits or adding EvalPlus+ benchmark data.

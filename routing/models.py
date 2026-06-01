@@ -27,6 +27,7 @@ class GenerationResult:
     completion_tokens: int
     latency_s: float
     cost_raw: float
+    finish_reason: str | None
 
 
 _CODE_BLOCK_RE = re.compile(
@@ -144,6 +145,7 @@ class OpenAICompatibleModelClient:
             completion_tokens=ct,
             latency_s=latency,
             cost_raw=cost,
+            finish_reason=choice.finish_reason,
         )
 
 

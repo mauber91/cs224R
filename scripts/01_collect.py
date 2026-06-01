@@ -9,6 +9,7 @@ Use --all-expensive for four OpenRouter CSVs. Use --local-sequential to disable 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import threading
@@ -66,8 +67,24 @@ def default_paths(
     )
 
 
-def cache_key(task_id: int, model_id: str, temperature: float, seed: int) -> str:
-    return f"{task_id}|{model_id}|{temperature}|{seed}"
+def prompt_hash(prompt: str) -> str:
+    """Stable short hash for auditing prompt-sensitive generation caches."""
+    return hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+
+
+def cache_key(
+    task_id: int,
+    model_id: str,
+    temperature: float,
+    seed: int,
+    *,
+    prompt: str | None = None,
+) -> str:
+    """Cache key with a backwards-compatible legacy shape when prompt is absent."""
+    legacy = f"{task_id}|{model_id}|{temperature}|{seed}"
+    if prompt is None:
+        return legacy
+    return f"{legacy}|prompt={prompt_hash(prompt)}"
 
 
 def load_jsonl_cache(path: Path) -> dict[str, dict]:
@@ -106,6 +123,7 @@ def score_generation(
         "completion_tokens": gen.completion_tokens,
         "latency_s": gen.latency_s,
         "cost_raw": gen.cost_raw,
+        "finish_reason": gen.finish_reason,
         "tests_passed": tr.tests_passed,
         "tests_total": tr.tests_total,
         "test_score": tr.test_score,
@@ -127,11 +145,14 @@ def run_model(
     jsonl_path: Path,
     io_lock: threading.Lock | None = None,
 ) -> dict:
-    key = cache_key(task.task_id, model_label, temperature, seed)
+    prompt = task.full_prompt()
+    key = cache_key(task.task_id, model_label, temperature, seed, prompt=prompt)
+    legacy_key = cache_key(task.task_id, model_label, temperature, seed)
     if resume and key in cache:
         return cache[key]
+    if resume and legacy_key in cache:
+        return cache[legacy_key]
 
-    prompt = task.full_prompt()
     gen = client.generate(prompt, temperature=temperature)
     payload = score_generation(gen, task, timeout_s=timeout_s)
     record = {
@@ -141,6 +162,7 @@ def run_model(
         "model_id": model_label,
         "temperature": temperature,
         "seed": seed,
+        "prompt_hash": prompt_hash(prompt),
         **payload,
     }
     ctx = io_lock if io_lock is not None else nullcontext()
@@ -167,6 +189,7 @@ def reference_expensive_record(
         "completion_tokens": 0,
         "latency_s": 0.0,
         "cost_raw": 0.0,
+        "finish_reason": None,
         "tests_passed": tr.tests_passed,
         "tests_total": tr.tests_total,
         "test_score": tr.test_score,

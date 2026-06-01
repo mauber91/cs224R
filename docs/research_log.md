@@ -386,6 +386,264 @@ Client sends `max_tokens=2048` to OpenRouter; we store `completion_tokens` from 
 
 ---
 
+## 008 — Verifier-aware cheap-first routing on cached MBPP completions
+
+**Date:** 2026-05-31
+**Tags:** `results`, `routing`, `verifier`, `cheap-first`, `bootstrap`
+
+### Observation
+
+The milestone prompt shows each model the first MBPP assertion. The original
+score used all assertions, so a verifier-aware routing experiment must separate
+that visible assertion from held-out evaluation assertions.
+
+### Action
+
+- Added `routing/visible_eval.py` and `scripts/04_rescore_visible_hidden.py`.
+- Re-executed cached 7B and Qwen 3.7 Max completions against:
+  - visible verifier: first MBPP assertion
+  - held-out score: remaining MBPP assertions
+- Added `apply_cheap_then_escalate`: always run 7B, then run API iff the cheap
+  visible verifier score is below 1.0. Sequential cost pays for both calls.
+- Added paired-bootstrap 95% confidence intervals over tasks.
+
+### Outcome
+
+On 427 cached MBPP-sanitized tasks:
+
+| Policy | Hidden score | API-call rate | Avg. normalized cost |
+|--------|-------------:|--------------:|---------------------:|
+| Cheap then escalate | **0.9582** | **16.9%** | **0.2572** |
+
+At $\lambda=0.5$, reward is **0.8296**, regret to the hidden-test binary oracle
+is **0.0515**, and the hidden-score paired-bootstrap 95% CI is
+**[0.9395, 0.9746]**.
+
+The visible verifier is highly informative:
+
+- Cheap visible failure: API escalation has large expected hidden-score gain.
+- Cheap visible pass: API escalation has little expected hidden-score gain.
+
+This should become a headline verifier-grounded baseline and be validated with
+MBPP-EvalPlus / HumanEval+ augmented hidden tests.
+
+---
+
+## 009 — Prompt-only logistic oracle imitation remains weak after calibration
+
+**Date:** 2026-05-31
+**Tags:** `results`, `supervised`, `routing`, `calibration`
+
+### Observation
+
+`scripts/03_supervised_router.py` could not consume milestone multi-arm CSVs
+because it skipped the binary adapter used by `scripts/02_baselines.py`.
+
+### Action
+
+- Added multi-arm adaptation and the full registered lambda sweep.
+- Fit on `train`, selected the probability threshold that maximizes reward on
+  `{validation, prompt}`, and evaluated once on held-out `test`.
+- Added paired-bootstrap 95% confidence intervals.
+
+### Outcome
+
+Before calibration at $\lambda=0.5$, the classifier escalated on 37.7% of
+held-out tasks and had regret 0.2688. After validation-reward threshold
+calibration:
+
+| Metric | Value |
+|--------|------:|
+| Held-out split mean score | 0.8638 |
+| API-call rate | 7.4% |
+| Avg. normalized cost | 0.2445 |
+| Reward | 0.7416 |
+| Regret to oracle | 0.1497 |
+
+Only 16.7% of training labels select API at this lambda. Calibration reduces
+wasted escalation but prompt-only features still miss useful API calls. Next:
+semantic router features and verifier-aware inputs.
+
+---
+
+## 010 — Cached three-arm oracle validates a local mid-tier
+
+**Date:** 2026-05-31
+**Tags:** `results`, `routing`, `multi-arm`, `oracle`, `local-models`
+
+### Observation
+
+The milestone collected both local 7B and local 9B completions, but the
+headline analysis intentionally stayed binary. Before collecting a new 1.5B
+tier, evaluate whether the existing 9B arm changes the achievable frontier.
+
+### Action
+
+- Added `routing/multiarm.py` and `scripts/05_multiarm_oracle.py`.
+- Compared hindsight oracles over `{7B, API}` and `{7B, 9B, API}`.
+- Added paired-bootstrap 95% confidence intervals.
+
+### Outcome
+
+At $\lambda=0.5$:
+
+| Oracle action set | Mean score | Avg. normalized API cost | API selection |
+|-------------------|-----------:|-------------------------:|--------------:|
+| `{7B, API}` | 0.9413 | 0.1212 | 12.9% |
+| `{7B, 9B, API}` | **0.9512** | **0.0600** | **6.1%** |
+
+The three-arm oracle selects 9B on **9.6%** of tasks. Even though 9B has lower
+aggregate pass rate than 7B, it solves a complementary task subset and halves
+API cost at this operating point. This justifies a learned multi-tier router.
+
+The headline result currently treats owned local inference as zero dollar API
+cost. The final report must include local-latency and nonzero-local-cost
+sensitivity analyses.
+
+---
+
+## 011 — Small nonlinear prompt router does not close the verifier gap
+
+**Date:** 2026-05-31
+**Tags:** `results`, `supervised`, `mlp`, `routing`
+
+### Observation
+
+Before adding a pretrained semantic router, test whether a nonlinear policy
+over the milestone prompt features materially improves over logistic routing.
+
+### Action
+
+- Added shared router feature and threshold-calibration modules.
+- Added `scripts/06_supervised_mlp_router.py`.
+- Trained a two-hidden-layer MLP over five seeds and the full lambda grid.
+
+### Outcome
+
+At $\lambda=0.5$, the five-seed MLP mean is:
+
+| Metric | Mean |
+|--------|-----:|
+| Held-out score | 0.8578 |
+| API-call rate | 6.4% |
+| Avg. normalized cost | 0.2125 |
+| Reward | 0.7516 |
+| Regret to oracle | 0.1397 |
+
+The nonlinear prompt-only baseline is slightly better than calibrated logistic
+routing on reward and regret, but it remains far behind verifier-aware
+cheap-then-escalate. The next learned-policy question is whether semantic
+representations or verifier-aware state can close that gap.
+
+---
+
+## 012 — Naive three-arm prompt routing underperforms binary calibration
+
+**Date:** 2026-05-31
+**Tags:** `results`, `supervised`, `mlp`, `routing`, `multi-arm`
+
+### Observation
+
+The three-arm oracle improves the frontier by using the local 9B model on a
+complementary task subset. Test whether a small prompt-feature MLP can recover
+that advantage without semantic representations.
+
+### Action
+
+- Generalized `routing/multiarm.py` to evaluate arbitrary action vectors.
+- Added `scripts/07_supervised_multiarm_mlp_router.py`.
+- Trained a weighted three-class oracle-imitation MLP over five seeds and the
+  full lambda grid using the cached `{7B, 9B, API}` outcomes.
+
+### Outcome
+
+At $\lambda=0.5$, the five-seed mean is:
+
+| Metric | Mean |
+|--------|-----:|
+| Held-out score | 0.8482 |
+| API-call rate | 9.6% |
+| 9B-call rate | 29.6% |
+| Avg. normalized cost | 0.2262 |
+| Reward | 0.7352 |
+| Regret to three-arm oracle | 0.1931 |
+
+This is worse than the binary MLP reward of 0.7516. The 9B arm is useful in
+principle, but weighted prompt-feature imitation over-routes and does not
+identify its complementary subset reliably. The next multi-tier experiment
+should use semantic representations and reward-aware calibration rather than
+adding more prompt-feature tuning.
+
+---
+
+## 013 — A 149M verifier-aware semantic router is viable
+
+**Date:** 2026-05-31
+**Tags:** `results`, `supervised`, `modernbert`, `routing`, `modal`, `verifier`
+
+### Observation
+
+Prompt-feature baselines cannot identify useful escalations reliably. Before
+spending compute on a 1.5B LoRA router, test a compact encoder pretrained on
+text and code with verifier-aware state.
+
+### Action
+
+- Added leakage-safe prompt-only and verifier-aware router JSONL exports.
+- Added a reward-calibrated ModernBERT sequence-classification trainer.
+- Added a pinned Modal L40S training wrapper with persisted volume artifacts.
+- Fine-tuned `answerdotai/ModernBERT-base` (149M parameters) for one
+  verifier-aware seed at $\lambda=0.5$.
+
+### Outcome
+
+The first held-out seed is:
+
+| Metric | Value |
+|--------|------:|
+| Hidden-test mean score | 0.8735 |
+| Hidden-test pass-all rate | 0.8444 |
+| Escalation rate | 2.72% |
+| Avg. normalized sequential cost | 0.0315 |
+| Reward | 0.8578 |
+| Regret to verifier-aware oracle | 0.0367 |
+
+The validation-calibrated escalation threshold is 0.7425. This is a promising
+feasibility result, not a final claim: run at least five seeds, add prompt-only
+ModernBERT, and report bootstrap confidence intervals before using it as the
+headline learned-router result.
+
+Artifacts are persisted in the Modal volume `cs224r-routing-artifacts`.
+
+---
+
+## 014 — Qwen3.5-0.8B is the primary small-LM router target
+
+**Date:** 2026-05-31
+**Tags:** `design`, `routing`, `qwen3.5`, `lora`, `modal`
+
+### Observation
+
+ModernBERT is a strong efficient encoder baseline, but the intended project
+story is a fine-tuned small language model acting as the router. Official Qwen
+checkpoints now include `Qwen/Qwen3.5-0.8B` and `Qwen/Qwen3.5-2B`.
+
+### Decision
+
+- Use `Qwen/Qwen3.5-0.8B` as the primary LoRA router.
+- Use `Qwen/Qwen3.5-2B` as the capacity-scaling ablation.
+- Keep ModernBERT as the cheap encoder baseline.
+- Start with text-only LoRA SFT producing `ACCEPT` or `ESCALATE`.
+- Add the student-authored REINFORCE update only after the supervised Qwen
+  router is stable.
+
+The 0.8B checkpoint keeps the deployable-router claim clean and leaves enough
+Modal budget for five-seed prompt-only and verifier-aware experiments. The 2B
+checkpoint tests whether extra router capacity closes a meaningful part of
+the remaining oracle gap.
+
+---
+
 ## Template for new entries
 
 ```markdown

@@ -59,6 +59,8 @@ def prepare_binary_routing_df(
         f"{prefix}_error": "cheap_error",
         f"{prefix}_latency": "cheap_latency",
         f"{prefix}_model": "cheap_model",
+        f"{prefix}_tests_passed": "cheap_tests_passed",
+        f"{prefix}_tests_total": "cheap_tests_total",
     }
     for src, dst in mapping.items():
         if src in out.columns:

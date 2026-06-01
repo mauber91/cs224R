@@ -12,6 +12,7 @@ data/*.csv
 data/*.jsonl
 !data/token_ledger.csv
 data/*.parquet
+data/router_datasets/
 results/*.pdf
 results/*.png
 results/*.csv
@@ -23,7 +24,11 @@ results/*.csv
 .idea/
 .vscode/
 
-# LaTeX build artifacts
+# Webapp
+webapp/node_modules/
+webapp/dist/
+webapp/public/data/
+
 report/*.aux
 report/*.log
 report/*.out
