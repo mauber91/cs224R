@@ -634,7 +634,7 @@ checkpoints now include `Qwen/Qwen3.5-0.8B` and `Qwen/Qwen3.5-2B`.
 - Use `Qwen/Qwen3.5-2B` as the capacity-scaling ablation.
 - Keep ModernBERT as the cheap encoder baseline.
 - Start with text-only LoRA SFT producing `ACCEPT` or `ESCALATE`.
-- Add the student-authored REINFORCE update only after the supervised Qwen
+- Add the REINFORCE update only after the supervised Qwen
   router is stable.
 
 The 0.8B checkpoint keeps the deployable-router claim clean and leaves enough

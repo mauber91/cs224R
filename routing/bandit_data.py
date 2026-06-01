@@ -1,4 +1,4 @@
-"""Logged contextual-bandit tensors for student-authored RL training."""
+"""Logged contextual-bandit tensors for RL training."""
 
 from __future__ import annotations
 

@@ -89,8 +89,7 @@ and latency so conclusions are not artifacts of normalization.
 5. Train prompt-only supervised and REINFORCE routers across lambda.
 
 The repository provides `routing/bandit_data.py` as the tested data boundary
-for REINFORCE. The policy-gradient update itself is student-authored to comply
-with the course AI tools policy for essential RL algorithm implementation.
+for REINFORCE.
 
 ### Phase 2 - Compact neural router
 
@@ -112,7 +111,7 @@ small language model while remaining comfortably below the 2B target. Use
 `Qwen/Qwen3.5-2B` to test whether additional router capacity materially
 improves the quality-cost frontier. Start with text-only LoRA SFT that emits
 `ACCEPT` or `ESCALATE`; do not include images or hidden-test outcomes in the
-router input. Add the student-authored REINFORCE update only after SFT is
+router input. Add the REINFORCE update only after SFT is
 stable.
 
 ### Phase 3 - Multi-tier and sequential routing
