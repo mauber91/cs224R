@@ -105,19 +105,54 @@ uv run python scripts/06_supervised_mlp_router.py
 # Learned three-arm prompt-only router, five seeds
 uv run python scripts/07_supervised_multiarm_mlp_router.py
 
+# Student-authored prompt-only REINFORCE router, five seeds
+uv run python scripts/10_reinforce_router_student.py
+
 # Export leakage-safe semantic-router data and fine-tune the 149M primary router
-uv run python scripts/08_export_router_dataset.py --mode verifier-binary --lambda 0.5
+uv run python scripts/08_export_router_dataset.py --mode verifier-binary
 uv run python scripts/09_train_modernbert_router.py \
   --dataset-dir data/router_datasets/verifier-binary/lambda_0p5
 
-# Pinned Modal L40S version; persists model artifacts to cs224r-routing-artifacts
-modal run cloud/modal_train_modernbert.py
+# Full ModernBERT sweep (local GPU; use Modal for production runs)
+uv run python scripts/sweep_modernbert_router.py --export-datasets --modes verifier-binary
 
-# Primary small-LM router direction: LoRA SFT Qwen3.5-0.8B, then compare 2B
-# ModernBERT remains the efficient encoder baseline.
+# Primary small-LM router: Qwen3.5-0.8B LoRA SFT
+uv run python scripts/11_train_qwen_router.py \
+  --dataset-dir data/router_datasets/verifier-binary/lambda_0p5
+modal run cloud/modal_train_qwen_router.py
+modal run --detach cloud/modal_train_qwen_router.py --run-smoke-sweep
+modal run --detach cloud/modal_train_qwen_router.py --run-multiseed-sweep
+modal run --detach cloud/modal_train_qwen_router.py --run-frontier-sweep
+modal run --detach cloud/modal_train_qwen_router.py --run-lambda-0p125-multiseed-sweep
+modal run --detach cloud/modal_train_qwen_router.py --run-reinforce-smoke
+modal run --detach cloud/modal_train_qwen_router.py --run-corrected-sft-reevaluation
+modal run --detach cloud/modal_train_qwen_router.py --run-reinforce-multiseed-sweep
+modal run --detach cloud/modal_train_qwen_router.py --run-reinforce-ablation-sweep
+modal run --detach cloud/modal_train_qwen_router.py --spawn-reinforce-ablation-sweep
+
+# Collect downloaded Qwen metrics artifacts into a report-ready CSV
+uv run python scripts/12_collect_qwen_router_metrics.py \
+  --artifact-root /tmp/cs224r-qwen-multiseed/verifier-binary
+uv run python scripts/16_collect_qwen_reinforce_metrics.py \
+  --artifact-root /tmp/cs224r-qwen-reinforce-multiseed
+uv run python scripts/16_collect_qwen_reinforce_metrics.py \
+  --artifact-root /tmp/cs224r-qwen-reinforce-ablations \
+  --output results/qwen_reinforce_ablations.csv
+uv run python scripts/13_plot_qwen_router_pareto.py
+
+# Pinned Modal L40S; persists model artifacts to cs224r-routing-artifacts
+# Use --detach so the job keeps running if you close the laptop or terminal
+modal run --detach cloud/modal_train_modernbert.py
+modal run --detach cloud/modal_train_modernbert.py --sweep-all
+modal run --detach cloud/modal_train_modernbert.py --spawn-sweep-all
+modal run --detach cloud/modal_train_qwen_router.py
+uv run python scripts/17_collect_modernbert_metrics.py \
+  --artifact-root /tmp/cs224r-modernbert-verifier \
+  --output results/modernbert_router.csv
 
 # Modal GPU smoke test and EvalPlus integration notes
 modal run cloud/modal_gpu_smoke.py
+modal run --detach cloud/modal_evalplus_generalization.py --spawn
 ```
 
 Generated outputs:
@@ -128,6 +163,9 @@ Generated outputs:
 - `results/multiarm_oracle.csv`
 - `results/supervised_mlp_router.csv`
 - `results/supervised_multiarm_mlp_router.csv`
+- `results/modernbert_router.csv`
+- `results/qwen_router.csv`
+- `results/qwen_reinforce_router.csv`
 
 See [`docs/evalplus_modal.md`](docs/evalplus_modal.md) before spending Modal
 credits or adding EvalPlus+ benchmark data.

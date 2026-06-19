@@ -1,0 +1,642 @@
+[
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 0.0,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": 0.9146341463414634,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 0.0,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.9146341463414634,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 0.0,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.1870848199325856,
+    "avg_reward": 0.9329268292682927,
+    "avg_score": 0.9329268292682927,
+    "dataset": "humaneval",
+    "escalation_rate": 0.1402439024390244,
+    "lambda": 0.0,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 0.05,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": 0.8646341463414635,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 0.05,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.905029565316055,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 0.05,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.1870848199325856,
+    "avg_reward": 0.9235725882716636,
+    "avg_score": 0.9329268292682927,
+    "dataset": "humaneval",
+    "escalation_rate": 0.1402439024390244,
+    "lambda": 0.05,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 0.1,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": 0.8146341463414634,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 0.1,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.8954249842906462,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 0.1,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.1870848199325856,
+    "avg_reward": 0.914218347275034,
+    "avg_score": 0.9329268292682927,
+    "dataset": "humaneval",
+    "escalation_rate": 0.1402439024390244,
+    "lambda": 0.1,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 0.2,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": 0.7146341463414634,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 0.2,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.8762158222398293,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 0.2,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.1870848199325856,
+    "avg_reward": 0.8955098652817755,
+    "avg_score": 0.9329268292682927,
+    "dataset": "humaneval",
+    "escalation_rate": 0.1402439024390244,
+    "lambda": 0.2,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 0.5,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": 0.4146341463414634,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 0.5,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.8185883360873781,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 0.5,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.1255445388421281,
+    "avg_reward": 0.8518618769203995,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.12195121951219512,
+    "lambda": 0.5,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 1.0,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": -0.08536585365853659,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 1.0,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.7225425258332928,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 1.0,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.045327314659675544,
+    "avg_reward": 0.8083312219256904,
+    "avg_score": 0.8536585365853658,
+    "dataset": "humaneval",
+    "escalation_rate": 0.06097560975609756,
+    "lambda": 1.0,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 2.0,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": -1.0853658536585367,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 2.0,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": 0.5304509053251222,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 2.0,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 2.0,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 5.0,
+    "n_tasks": 164,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0,
+    "avg_reward": -4.085365853658536,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 1.0,
+    "lambda": 5.0,
+    "n_tasks": 164,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.19209162050817055,
+    "avg_reward": -0.04582395619938937,
+    "avg_score": 0.9146341463414634,
+    "dataset": "humaneval",
+    "escalation_rate": 0.14634146341463414,
+    "lambda": 5.0,
+    "n_tasks": 164,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7926829268292683,
+    "avg_score": 0.7926829268292683,
+    "dataset": "humaneval",
+    "escalation_rate": 0.0,
+    "lambda": 5.0,
+    "n_tasks": 164,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 0.0,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": 0.8227513227513228,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 0.0,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.8253968253968254,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 0.0,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.15312856747208506,
+    "avg_reward": 0.8624338624338624,
+    "avg_score": 0.8624338624338624,
+    "dataset": "mbpp",
+    "escalation_rate": 0.13756613756613756,
+    "lambda": 0.0,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 0.05,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": 0.7727513227513226,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 0.05,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.8139346431340433,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 0.05,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.15312856747208506,
+    "avg_reward": 0.8547774340602582,
+    "avg_score": 0.8624338624338624,
+    "dataset": "mbpp",
+    "escalation_rate": 0.13756613756613756,
+    "lambda": 0.05,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 0.1,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": 0.7227513227513226,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 0.1,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.8024724608712612,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 0.1,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.15312856747208506,
+    "avg_reward": 0.847121005686654,
+    "avg_score": 0.8624338624338624,
+    "dataset": "mbpp",
+    "escalation_rate": 0.13756613756613756,
+    "lambda": 0.1,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 0.2,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": 0.6227513227513227,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 0.2,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.779548096345697,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 0.2,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.15312856747208506,
+    "avg_reward": 0.8318081489394453,
+    "avg_score": 0.8624338624338624,
+    "dataset": "mbpp",
+    "escalation_rate": 0.13756613756613756,
+    "lambda": 0.2,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 0.5,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": 0.3227513227513227,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 0.5,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.7107750027690043,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 0.5,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.12983740771013044,
+    "avg_reward": 0.7895786506422893,
+    "avg_score": 0.8544973544973545,
+    "dataset": "mbpp",
+    "escalation_rate": 0.12962962962962962,
+    "lambda": 0.5,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 1.0,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": -0.17724867724867732,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 1.0,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.5961531801411832,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 1.0,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.05548537885286986,
+    "avg_reward": 0.7381654147979237,
+    "avg_score": 0.7936507936507936,
+    "dataset": "mbpp",
+    "escalation_rate": 0.06878306878306878,
+    "lambda": 1.0,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 2.0,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": -1.1772486772486774,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 2.0,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": 0.3669095348855412,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 2.0,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 2.0,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 5.0,
+    "n_tasks": 378,
+    "policy": "always_cheap"
+  },
+  {
+    "avg_cost_norm": 1.0000000000000002,
+    "avg_reward": -4.177248677248678,
+    "avg_score": 0.8227513227513228,
+    "dataset": "mbpp",
+    "escalation_rate": 1.0,
+    "lambda": 5.0,
+    "n_tasks": 378,
+    "policy": "always_strong"
+  },
+  {
+    "avg_cost_norm": 0.22924364525564214,
+    "avg_reward": -0.32082140088138517,
+    "avg_score": 0.8253968253968254,
+    "dataset": "mbpp",
+    "escalation_rate": 0.17724867724867724,
+    "lambda": 5.0,
+    "n_tasks": 378,
+    "policy": "cheap_then_escalate"
+  },
+  {
+    "avg_cost_norm": 0.0,
+    "avg_reward": 0.7248677248677249,
+    "avg_score": 0.7248677248677249,
+    "dataset": "mbpp",
+    "escalation_rate": 0.0,
+    "lambda": 5.0,
+    "n_tasks": 378,
+    "policy": "oracle_sequential"
+  }
+]

@@ -15,6 +15,7 @@ from routing.policies import apply_cheap_then_escalate
 from routing.router_features import extract_prompt_features
 from routing.router_dataset import verifier_binary_example
 from routing.router_calibration import calibrate_threshold, evaluate_rows
+from routing.semantic_router import predictions_to_eval_df
 from routing.supervised import choose_reward_threshold
 from routing.visible_eval import split_visible_hidden_tests
 
@@ -233,6 +234,26 @@ class SupervisedHelperTests(unittest.TestCase):
         self.assertEqual(metrics["avg_score"], 1.0)
         self.assertEqual(metrics["avg_cost_norm"], 1.1)
         self.assertEqual(predictions[0]["action"], 1)
+
+    def test_semantic_router_predictions_support_bootstrap(self) -> None:
+        rows = [
+            {
+                "task_id": 1,
+                "accept_score": 0.5,
+                "escalate_score": 1.0,
+                "accept_cost_norm": 0.1,
+                "escalate_cost_norm": 1.1,
+                "accept_reward": 0.45,
+                "escalate_reward": 0.45,
+            }
+        ]
+        _, predictions = evaluate_rows(rows, np.array([0.8]), threshold=0.5)
+        eval_df = predictions_to_eval_df(rows, predictions)
+
+        result = paired_bootstrap_policy_metrics(eval_df, 0.5, n_resamples=20, seed=0)
+
+        self.assertIn("pass_rate_ci_low", result)
+        self.assertEqual(eval_df.iloc[0]["action"], 1)
 
 
 class BanditDataTests(unittest.TestCase):

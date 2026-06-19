@@ -1,0 +1,234 @@
+% Stanford red poster for CS224R custom project.
+% Template source: https://github.com/RylanSchaeffer/Stanford-LaTeX-Poster-Template
+% Compile with XeLaTeX or LuaLaTeX.
+
+\documentclass[final]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[size=custom,width=91.44,height=60.96,scale=0.82]{beamerposter}
+\usetheme{gemini}
+\usecolortheme{stanford}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{ragged2e}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+
+\newlength{\sepwidth}
+\newlength{\colwidth}
+\setlength{\sepwidth}{0.022\paperwidth}
+\setlength{\colwidth}{0.304\paperwidth}
+\newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
+\newcommand{\policy}[1]{\textsc{#1}}
+\newcommand{\metric}[1]{\textbf{#1}}
+
+\title{Cost-Aware Bandit Routing for Code Generation}
+\author{Mauricio Berlanga}
+\institute[shortinst]{CS224R Deep Reinforcement Learning, Stanford University}
+
+\footercontent{
+  CS224R Custom Project \hfill
+  Code-generation routing with verifier feedback \hfill
+  mberla@stanford.edu
+}
+
+\begin{document}
+
+\addtobeamertemplate{headline}{}
+{
+    \begin{tikzpicture}[remember picture,overlay]
+      \node [anchor=north east, inner sep=2.0cm] at ([xshift=0.0cm,yshift=1.5cm]current page.north east)
+      {\includegraphics[height=4.6cm]{stanford_logos/Block_S_2_color.png}};
+    \end{tikzpicture}
+}
+
+\begin{frame}[t]
+\begin{columns}[t]
+\separatorcolumn
+
+\begin{column}{\colwidth}
+
+  \begin{block}{Problem}
+    \justifying
+    Strong code models are accurate but expensive; small local models are cheap but fail on some tasks.
+    The project asks whether a router can decide when to keep a cheap completion and when to pay for a stronger model.
+
+    \vspace{0.5em}
+    \begin{center}
+    \large
+    \[
+      R(x,a) = \text{quality}(x,a) - \lambda \cdot \text{cost}(a)
+    \]
+    \end{center}
+
+    \vspace{-0.5em}
+    \textbf{Research question:} Can verifier-aware routing recover strong-model quality at lower normalized cost?
+
+    \vspace{0.55em}
+    \textbf{Contribution:} a verifier-aware cost-sensitive routing study showing that cheap-first escalation can match Sonnet 4.6 quality on EvalPlus at about 20\% of normalized API cost.
+  \end{block}
+
+  \begin{alertblock}{Why This Is Interesting}
+    \justifying
+    Prior LLM routing often relies on prompt features or model confidence. This project studies a code-specific alternative:
+    visible unit-test feedback as the routing state.
+
+    \begin{itemize}
+      \item Routing is a contextual bandit: choose cheap/local or strong/API under a cost penalty.
+      \item The verifier creates a sequential action: try cheap first, then escalate only if visible tests fail.
+      \item The hard case is sparse reward: most tasks tie across model choices, and expensive calls are only rarely necessary.
+    \end{itemize}
+  \end{alertblock}
+
+  \begin{block}{Methods}
+    \justifying
+    \textbf{Policies compared}
+    \begin{itemize}
+      \item \policy{Always cheap}: use the local 7B code model.
+      \item \policy{Always strong}: always use the expensive / larger model.
+      \item \policy{Prompt router}: supervised oracle imitation from length, tests, signature, and complexity features.
+      \item \policy{Qwen router}: Qwen3.5-0.8B LoRA predicts \texttt{LOCAL} vs. \texttt{API}.
+      \item \policy{REINFORCE}: Bernoulli contextual bandit with a detached batch-mean baseline.
+      \item \policy{Cheap then escalate}: run local first; call strong model only when visible tests fail.
+    \end{itemize}
+
+    \vspace{0.4em}
+    \textbf{Bandit objective}
+    \[
+      \max_\pi \ \mathbb{E}_{x,a \sim \pi(a|x)}
+      [s(x,a) - \lambda c(a)]
+    \]
+
+    \vspace{-0.4em}
+    \textbf{Router state / decision flow}
+    \begin{center}
+    \begin{tikzpicture}[
+      node distance=0.55cm,
+      box/.style={draw, rounded corners, align=center, inner sep=3pt, font=\small, minimum width=0.72\linewidth},
+      arrow/.style={-stealth, thick}
+    ]
+      \node[box] (task) {Task prompt};
+      \node[box, below=of task] (cheap) {Cheap 7B completion};
+      \node[box, below=of cheap] (tests) {Visible unit tests};
+      \node[box, below=of tests] (state) {Router observes prompt + cheap code + visible score/error};
+      \node[box, below=of state] (decision) {Decision: \texttt{LOCAL} or \texttt{API}/Sonnet};
+      \draw[arrow] (task) -- (cheap);
+      \draw[arrow] (cheap) -- (tests);
+      \draw[arrow] (tests) -- (state);
+      \draw[arrow] (state) -- (decision);
+    \end{tikzpicture}
+    \end{center}
+
+    \vspace{-0.4em}
+    The learned Qwen router and cheap-then-escalate baseline use the same verifier-aware state; escalation is learned vs. triggered by visible-test failure.
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+
+\begin{column}{\colwidth}
+
+  \begin{block}{Experimental Setup}
+    \justifying
+    \begin{itemize}
+      \item Primary benchmark: 427 MBPP-sanitized tasks with visible and hidden unit-test scoring.
+      \item Generalization benchmark: EvalPlus HumanEval+ (164 tasks) and MBPP+ (378 tasks).
+      \item Main local model: Qwen2.5-Coder-7B-Instruct.
+      \item Strong models: Qwen/OpenRouter for MBPP-sanitized; Claude Sonnet 4.6 for EvalPlus.
+      \item Cost is normalized so always-strong cost is 1.0. EvalPlus cost is normalized Sonnet API spend; local 7B API cost is treated as zero.
+      \item Pre-registered cost grid: $\lambda \in \{0,0.05,0.1,0.2,0.5,1,2,5\}$.
+    \end{itemize}
+  \end{block}
+
+  \begin{block}{MBPP-Sanitized Learned Router Results}
+    \justifying
+    Simplified frontier from the development benchmark. The learned Qwen router is viable, but verifier feedback is the dominant signal.
+
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.88\linewidth]{figures/mbpp_simplified_frontier.pdf}
+    \end{figure}
+
+    \vspace{-0.5em}
+    \textbf{Key MBPP point:} cheap-then-escalate reaches 0.958 hidden-test pass rate at 0.257 normalized cost; the best Qwen router point reaches 0.961 at 0.224.
+  \end{block}
+
+  \begin{block}{REINFORCE Result}
+    \justifying
+    Direct policy-gradient training is a useful negative result in this low-data setting.
+
+    \begin{itemize}
+      \item Prompt-only REINFORCE at $\lambda=0.5$ collapsed to always-cheap.
+      \item Qwen REINFORCE fine-tuning showed small, unstable gains after lowering learning rate and removing entropy.
+      \item Best ablation improved mean reward by only about $+0.0012$ over supervised Qwen on five seeds.
+    \end{itemize}
+
+    \textbf{Interpretation:} sparse expensive-only wins plus high cost penalty make naive exploration fragile.
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+
+\begin{column}{\colwidth}
+
+  \begin{block}{Held-Out EvalPlus Generalization}
+    \justifying
+    The deterministic verifier-aware policy transfers beyond the original MBPP-sanitized cache.
+    Cost is normalized Sonnet API spend; local 7B API cost is zero in this headline analysis.
+
+    \begin{figure}
+      \centering
+      \includegraphics[width=0.98\linewidth]{figures/evalplus_sonnet46_generalization_pareto.pdf}
+    \end{figure}
+
+    \vspace{-0.7em}
+    \begin{center}
+    \begin{tabular}{lccc}
+      \toprule
+      Dataset / Policy & Score & Cost & Esc. \\
+      \midrule
+      HumanEval+ cheap & 0.793 & 0.000 & 0.0\% \\
+      HumanEval+ Sonnet & 0.915 & 1.000 & 100.0\% \\
+      HumanEval+ escalate & \textbf{0.915} & 0.192 & 14.6\% \\
+      \midrule
+      MBPP+ cheap & 0.725 & 0.000 & 0.0\% \\
+      MBPP+ Sonnet & 0.823 & 1.000 & 100.0\% \\
+      MBPP+ escalate & \textbf{0.825} & 0.229 & 17.7\% \\
+      \bottomrule
+    \end{tabular}
+    \end{center}
+  \end{block}
+
+  \begin{alertblock}{Key Findings}
+    \justifying
+    \begin{enumerate}
+      \item \textbf{Verifier feedback is the main routing signal.} Cheap visible-test failure is highly predictive of when escalation helps.
+      \item \textbf{Prompt-only routers are weak.} Static prompt features do not close the gap to verifier-aware routing.
+      \item \textbf{Small LM routers are viable but unstable.} Qwen3.5-0.8B LoRA learns a frontier and transfers partially to EvalPlus, but seed variance and calibration matter.
+      \item \textbf{REINFORCE is not automatically better.} In this sparse-reward setting, direct policy gradients can collapse to the cheap local model.
+    \end{enumerate}
+  \end{alertblock}
+
+  \begin{block}{Limitations and Final-Report Plan}
+    \justifying
+    \begin{itemize}
+      \item The learned Qwen router transfers partially to EvalPlus/Sonnet but does not beat the simple visible-test escalation rule without recalibration.
+      \item Local inference is not truly free; final report should include nonzero local-cost or latency sensitivity.
+      \item Final report will expand paired-bootstrap confidence intervals, AI-tools disclosure, and the REINFORCE failure-mode analysis.
+    \end{itemize}
+
+    \vspace{0.5em}
+    \textbf{Takeaway:} For code generation, the best cost-quality gains come from combining cheap local generation with visible verifier feedback, not from prompt features alone.
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+\end{columns}
+\end{frame}
+\end{document}

@@ -13,6 +13,7 @@ from routing.config import load_config, load_env
 from routing.metrics import normalize_costs
 from routing.router_dataset import build_router_examples
 from routing.routing_csv import prepare_binary_routing_df
+from routing.semantic_router import lambda_dir_name
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data"
@@ -37,7 +38,7 @@ def main() -> None:
     raw = pd.read_csv(source)
     df = prepare_df(raw, args.mode)
     for lam in lambdas:
-        target = args.output_dir / args.mode / lambda_slug(lam)
+        target = args.output_dir / args.mode / lambda_dir_name(lam)
         examples = build_router_examples(df, lam, mode=args.mode)
         write_splits(examples, target)
         print(f"Wrote {len(examples)} examples to {target}")
@@ -53,10 +54,6 @@ def prepare_df(raw: pd.DataFrame, mode: str) -> pd.DataFrame:
     if mode == "prompt-binary":
         return normalize_costs(prepare_binary_routing_df(raw, cheap_arm="7b"))
     return raw
-
-
-def lambda_slug(lam: float) -> str:
-    return f"lambda_{lam:g}".replace(".", "p")
 
 
 def write_splits(examples: list[dict], target: Path) -> None:

@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Router Training Method Options</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --panel: #ffffff;
+      --ink: #1f2937;
+      --muted: #667085;
+      --line: #d9dee8;
+      --blue: #2563eb;
+      --violet: #7c3aed;
+      --green: #059669;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+
+    header {
+      padding: 42px 24px 26px;
+      background: linear-gradient(135deg, #111827, #28395f);
+      color: white;
+    }
+
+    header .wrap,
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 1.05;
+    }
+
+    header p {
+      max-width: 820px;
+      color: #d7def0;
+      font-size: 1.05rem;
+      margin: 0;
+    }
+
+    main {
+      padding: 28px 24px 48px;
+    }
+
+    .notice {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #064e3b;
+      padding: 14px 16px;
+      border-radius: 14px;
+      margin-bottom: 22px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin: 22px 0;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+    }
+
+    .tag {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: white;
+      margin-bottom: 12px;
+    }
+
+    .tag.blue { background: var(--blue); }
+    .tag.violet { background: var(--violet); }
+    .tag.green { background: var(--green); }
+
+    .card p {
+      margin: 8px 0;
+      color: var(--muted);
+    }
+
+    code,
+    pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+
+    pre {
+      white-space: pre-wrap;
+      background: #0f172a;
+      color: #e5e7eb;
+      border-radius: 14px;
+      padding: 14px;
+      overflow: auto;
+      font-size: 0.9rem;
+    }
+
+    section {
+      margin-top: 26px;
+    }
+
+    section h2 {
+      margin: 0 0 12px;
+      font-size: 1.55rem;
+    }
+
+    .method {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      margin: 18px 0;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+    }
+
+    .method h3 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+    }
+
+    .cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    ul {
+      padding-left: 1.2rem;
+    }
+
+    li {
+      margin: 6px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 11px 12px;
+      vertical-align: top;
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+      font-weight: 750;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .score {
+      font-weight: 750;
+      color: var(--green);
+    }
+
+    .warn {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .risk {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .step {
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      border-radius: 14px;
+      padding: 12px;
+      min-height: 92px;
+    }
+
+    .step b {
+      display: block;
+      margin-bottom: 6px;
+      color: #111827;
+    }
+
+    footer {
+      color: var(--muted);
+      padding: 18px 0 0;
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 900px) {
+      .grid,
+      .cols,
+      .flow {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Router Training Method Options</h1>
+      <p>
+        Three non-REINFORCE ways to train the CS224R cost-aware router:
+        cost-sensitive classification, pairwise ranking, and offline
+        full-information contextual bandit optimization.
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <div class="notice">
+      <strong>Key framing:</strong> this project is not a pure exploration
+      problem. The cached dataset already contains rewards for both
+      <code>LOCAL</code> and <code>API</code>, so the best methods should use
+      both rewards directly instead of sampling one action as vanilla REINFORCE
+      does.
+    </div>
+
+    <div class="grid">
+      <article class="card">
+        <span class="tag blue">Option 1</span>
+        <h2>Cost-Sensitive Classification</h2>
+        <p>Train the router to emit the action with larger realized reward.</p>
+        <p><strong>Best for:</strong> stable primary result.</p>
+      </article>
+
+      <article class="card">
+        <span class="tag violet">Option 3</span>
+        <h2>Pairwise Ranking</h2>
+        <p>Train the better action to receive a higher logit than the worse action.</p>
+        <p><strong>Best for:</strong> stronger objective without RL noise.</p>
+      </article>
+
+      <article class="card">
+        <span class="tag green">Option 6</span>
+        <h2>Offline Bandit Optimization</h2>
+        <p>Optimize expected reward under the policy using both logged rewards.</p>
+        <p><strong>Best for:</strong> principled RL-style alternative.</p>
+      </article>
+    </div>
+
+    <section>
+      <h2>Shared Reward Setup</h2>
+      <pre>reward_local = local_score - lambda * local_cost
+reward_api   = api_score   - lambda * api_cost
+gap          = reward_api - reward_local</pre>
+    </section>
+
+    <section class="method">
+      <h3>Option 1: Cost-Sensitive Supervised Classification</h3>
+      <div class="cols">
+        <div>
+          <p>
+            Convert each training row into a hard action label using the
+            reward-maximizing route.
+          </p>
+          <pre>label = LOCAL if reward_local >= reward_api
+label = API otherwise</pre>
+          <p>
+            The improved version weights examples by the reward gap:
+          </p>
+          <pre>weight = abs(reward_api - reward_local)
+loss = weight * cross_entropy(logits, label)</pre>
+        </div>
+        <div>
+          <h4>Why choose it?</h4>
+          <ul>
+            <li><span class="score">Most stable</span> and easiest to defend.</li>
+            <li>Works with existing Qwen LoRA SFT machinery.</li>
+            <li>Validation threshold calibration stays unchanged.</li>
+            <li>Strongest candidate for the main final-report method.</li>
+          </ul>
+          <h4>Watch out for</h4>
+          <ul>
+            <li>Hard labels hide uncertainty on near-tie examples.</li>
+            <li>Needs weighting or margining to avoid noisy tiny gaps.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="method">
+      <h3>Option 3: Pairwise Ranking / Preference Learning</h3>
+      <div class="cols">
+        <div>
+          <p>
+            Ask the router to rank actions correctly instead of directly
+            predicting a class label.
+          </p>
+          <pre>margin = logit_api - logit_local
+sign   = +1 if reward_api > reward_local else -1
+loss   = softplus(-sign * margin)</pre>
+          <p>Reward-gap-weighted version:</p>
+          <pre>loss = abs(gap) * softplus(-sign * margin)</pre>
+        </div>
+        <div>
+          <h4>Why choose it?</h4>
+          <ul>
+            <li>Uses both rewards naturally.</li>
+            <li>Matches the question: which action should score higher?</li>
+            <li>Lower variance than sampled REINFORCE.</li>
+            <li>Good next step after weighted classification.</li>
+          </ul>
+          <h4>Watch out for</h4>
+          <ul>
+            <li>Needs a custom training loop using action logits.</li>
+            <li>May still need calibration to choose the operating point.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="method">
+      <h3>Option 6: Offline Contextual Bandit / Expected Reward</h3>
+      <div class="cols">
+        <div>
+          <p>
+            Keep the policy probabilistic and optimize the expected reward
+            exactly, using full-information logged rewards.
+          </p>
+          <pre>p_local, p_api = softmax(logits)
+expected_reward = p_local * reward_local + p_api * reward_api
+loss = -mean(expected_reward)</pre>
+          <p>Regularized version:</p>
+          <pre>loss = -mean(expected_reward)
+       - entropy_coef * mean(entropy(policy))
+       + kl_coef * KL(policy || supervised_policy)</pre>
+        </div>
+        <div>
+          <h4>Why choose it?</h4>
+          <ul>
+            <li>Most direct objective: maximize expected routing reward.</li>
+            <li>RL-flavored but avoids REINFORCE sampling variance.</li>
+            <li>Can be described as offline contextual bandit optimization.</li>
+          </ul>
+          <h4>Watch out for</h4>
+          <ul>
+            <li><span class="warn">Needs regularization</span> to avoid overconfidence.</li>
+            <li>More complex to explain than classification.</li>
+            <li>Can exploit noise if reward gaps are small.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Decision Table</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Criterion</th>
+            <th>Cost-Sensitive Classification</th>
+            <th>Pairwise Ranking</th>
+            <th>Offline Bandit</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Implementation risk</td>
+            <td class="score">Low</td>
+            <td>Medium</td>
+            <td>Medium-high</td>
+          </tr>
+          <tr>
+            <td>Uses reward magnitude</td>
+            <td>Only with weighting</td>
+            <td class="score">Yes, naturally</td>
+            <td class="score">Yes, directly</td>
+          </tr>
+          <tr>
+            <td>Sampling variance</td>
+            <td class="score">None</td>
+            <td class="score">None</td>
+            <td class="score">None</td>
+          </tr>
+          <tr>
+            <td>Report clarity</td>
+            <td class="score">Very high</td>
+            <td>High</td>
+            <td>Medium</td>
+          </tr>
+          <tr>
+            <td>Best role</td>
+            <td>Main practical method</td>
+            <td>Strong preference-learning ablation</td>
+            <td>RL-style replacement for REINFORCE</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Recommended Experiment Order</h2>
+      <div class="flow">
+        <div class="step">
+          <b>1. Weighted SFT</b>
+          Add reward-gap weights to Qwen LoRA classification.
+        </div>
+        <div class="step">
+          <b>2. Ranking</b>
+          Train with weighted pairwise logistic loss.
+        </div>
+        <div class="step">
+          <b>3. Expected Reward</b>
+          Optimize full-information expected reward with entropy.
+        </div>
+        <div class="step">
+          <b>4. Compare</b>
+          Same held-out split, reward, cost, regret, and API rate.
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Created for the CS224R cost-aware routing project. See the companion
+      Markdown note: <code>docs/router_training_method_options.md</code>.
+    </footer>
+  </main>
+</body>
+</html>

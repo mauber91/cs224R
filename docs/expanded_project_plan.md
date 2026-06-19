@@ -90,6 +90,8 @@ and latency so conclusions are not artifacts of normalization.
 
 The repository provides `routing/bandit_data.py` as the tested data boundary
 for REINFORCE.
+See `docs/reinforce_student_implementation_guide.md` for the
+implementation checklist, equations, tests, and debugging criteria.
 
 ### Phase 2 - Compact neural router
 
@@ -110,7 +112,7 @@ The headline learned router should be `Qwen/Qwen3.5-0.8B`: it is a genuinely
 small language model while remaining comfortably below the 2B target. Use
 `Qwen/Qwen3.5-2B` to test whether additional router capacity materially
 improves the quality-cost frontier. Start with text-only LoRA SFT that emits
-`ACCEPT` or `ESCALATE`; do not include images or hidden-test outcomes in the
+`LOCAL` or `API`; do not include images or hidden-test outcomes in the
 router input. Add the REINFORCE update only after SFT is
 stable.
 
