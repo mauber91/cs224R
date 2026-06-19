@@ -35,4 +35,12 @@ report/*.out
 report/*.bbl
 report/*.blg
 report/*.synctex.gz
-.DS_Store
+
+final_report/*.aux
+final_report/*.log
+final_report/*.out
+final_report/*.bbl
+final_report/*.blg
+final_report/*.synctex.gz
+
+poster/build/
