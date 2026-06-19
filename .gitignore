@@ -35,3 +35,4 @@ report/*.out
 report/*.bbl
 report/*.blg
 report/*.synctex.gz
+.DS_Store
