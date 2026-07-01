@@ -1986,7 +1986,37 @@ more SFT.
 
 ---
 
-## Template for new entries
+## 032 — Mentor feedback: novelty positioning and external baselines
+
+**Date:** 2026-07-01  
+**Tags:** `related-work`, `external-baselines`, `positioning`, `report`
+
+### Observation
+
+Course feedback requested stronger related-work positioning (explicit X/Y/Z contrasts vs.
+FrugalGPT, RouteLLM, CodeT, self-debugging), a clearer central contribution claim, adapted
+external baseline comparisons, and honest framing of when learned routers do and do not beat
+cheap-then-escalate.
+
+### Action
+
+- Expanded `final_report/final.tex` Related Work with positioning table and X/Y/Z contrasts.
+- Reframed contributions around verifier-aware post-generation routing as the central claim.
+- Added `routing/external_baselines.py`, `scripts/22_external_baselines.py`, and
+  `scripts/23_error_type_routing_analysis.py`.
+- Implemented FrugalGPT-analog (pre-gen length + post-gen soft threshold) and RouteLLM-analog
+  (prompt logistic) policies plus hybrid verifier+learned baseline.
+- Promoted HumanEval+ ensemble+recal win into `tab:ensemble`; added SWE-bench future-work
+  paragraph in Limitations.
+- Updated `poster/main.tex` messaging to match.
+
+### Outcome
+
+Reproducible external-baseline and borderline-task analysis scripts; report now positions the
+project against prior routing/cascade/execution-feedback literature and reports both the
+HumanEval+ learned-router win and MBPP/MBPP+ negative transfer honestly.
+
+---
 
 ```markdown
 ## NNN — Title

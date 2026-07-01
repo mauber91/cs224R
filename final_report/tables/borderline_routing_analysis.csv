@@ -1,0 +1,5 @@
+policy,subset,lambda,pass_rate,avg_cost_norm,avg_reward,expensive_call_rate,regret_to_oracle
+cheap_then_escalate,borderline,0.125,0.2,0.0,0.2,0.0,0.675
+routellm_analog_logistic,borderline,0.125,1.0,1.0,0.875,1.0,0.0
+hybrid_verifier_learned,borderline,0.125,1.0,1.0,0.875,1.0,0.0
+oracle_sequential,borderline,0.125,1.0,1.0,0.875,1.0,0.0

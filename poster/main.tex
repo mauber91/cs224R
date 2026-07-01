@@ -68,18 +68,20 @@
     \textbf{Research question:} Can verifier-aware routing recover strong-model quality at lower normalized cost?
 
     \vspace{0.55em}
-    \textbf{Contribution:} a verifier-aware cost-sensitive routing study showing that cheap-first escalation can match Sonnet 4.6 quality on EvalPlus at about 20\% of normalized API cost.
+    \textbf{Contribution:} verifier-aware post-generation routing for code generation, with the finding that cheap-then-escalate on visible test failure nearly matches the oracle and dominates adapted FrugalGPT/RouteLLM-style baselines.
   \end{block}
 
-  \begin{alertblock}{Why This Is Interesting}
+  \begin{alertblock}{Positioning vs.\ Prior Work}
     \justifying
-    Prior LLM routing often relies on prompt features or model confidence. This project studies a code-specific alternative:
-    visible unit-test feedback as the routing state.
+    Prior LLM routing (FrugalGPT, RouteLLM) routes \emph{before} generation on prompt features or confidence.
+  CodeT and self-debugging use execution to improve outputs, not to choose models.
+    This project studies post-generation routing where visible unit-test feedback is the routing state.
 
     \begin{itemize}
-      \item Routing is a contextual bandit: choose cheap/local or strong/API under a cost penalty.
-      \item The verifier creates a sequential action: try cheap first, then escalate only if visible tests fail.
-      \item The hard case is sparse reward: most tasks tie across model choices, and expensive calls are only rarely necessary.
+      \item \textbf{Central claim:} verifier-aware cheap-then-escalate is near-oracle and hard to beat.
+      \item Adapted FrugalGPT/RouteLLM baselines underperform verifier-aware escalation.
+      \item Learned Qwen routers help on HumanEval+ after ensemble+recalibration, but not on MBPP+.
+      \item REINFORCE is a useful negative control in sparse-reward offline routing.
     \end{itemize}
   \end{alertblock}
 
@@ -207,10 +209,10 @@
   \begin{alertblock}{Key Findings}
     \justifying
     \begin{enumerate}
-      \item \textbf{Verifier feedback is the main routing signal.} Cheap visible-test failure is highly predictive of when escalation helps.
-      \item \textbf{Prompt-only routers are weak.} Static prompt features do not close the gap to verifier-aware routing.
-      \item \textbf{Small LM routers are viable but unstable.} Qwen3.5-0.8B LoRA learns a frontier and transfers partially to EvalPlus, but seed variance and calibration matter.
-      \item \textbf{REINFORCE is not automatically better.} In this sparse-reward setting, direct policy gradients can collapse to the cheap local model.
+      \item \textbf{Central claim:} verifier-aware cheap-then-escalate nearly matches the oracle and dominates adapted FrugalGPT/RouteLLM baselines.
+      \item \textbf{Prompt-only routers are weak.} Static prompt features cannot substitute for visible test feedback.
+      \item \textbf{Learned routers are conditional wins.} Qwen ensemble + EvalPlus recalibration beats the simple rule on HumanEval+ only.
+      \item \textbf{REINFORCE is not automatically better.} Offline supervised oracle imitation is more stable.
     \end{enumerate}
   \end{alertblock}
 
@@ -223,7 +225,7 @@
     \end{itemize}
 
     \vspace{0.5em}
-    \textbf{Takeaway:} For code generation, the best cost-quality gains come from combining cheap local generation with visible verifier feedback, not from prompt features alone.
+    \textbf{Takeaway:} Deploy verifier-aware escalation first; treat learned routers as optional refinements that require per-benchmark recalibration. SWE-bench-style tasks are the next step for publication-grade realism.
   \end{block}
 
 \end{column}
