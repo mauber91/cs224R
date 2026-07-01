@@ -1,0 +1,21 @@
+task_id,split,prompt,cheap_code,expensive_code,cheap_visible_score,cheap_hidden_score,expensive_hidden_score,cheap_cost_raw,expensive_cost_raw,visible_error,hidden_error
+1,train,Sort integers,def sort_list(xs): return sorted(xs),def sort_list(xs): return sorted(xs),1.0,1.0,1.0,0.0,1.0,,
+2,train,Reverse string,def rev(s): return s,def rev(s): return s[::-1],0.0,0.0,1.0,0.0,1.0,assertion,assertion
+3,train,Factorial,def fact(n): return 1 if n<=1 else n*fact(n-1),def fact(n): return 1 if n<=1 else n*fact(n-1),1.0,1.0,1.0,0.0,1.0,,
+4,train,Prime check,def is_prime(n): return n>1,def is_prime(n): return n>1,1.0,0.5,1.0,0.0,1.0,,assertion
+5,train,Merge lists,"def merge(a,b): return sorted(a+b)","def merge(a,b): return sorted(a+b)",1.0,1.0,1.0,0.0,1.0,,
+6,validation,Max in list,def mx(xs): return max(xs),def mx(xs): return max(xs),1.0,1.0,1.0,0.0,1.0,,
+7,validation,Count vowels,def cv(s): return 0,def cv(s): return 1,0.0,0.0,1.0,0.0,1.0,assertion,assertion
+8,validation,Palindrome,def pal(s): return s==s[::-1],def pal(s): return s==s[::-1],1.0,1.0,1.0,0.0,1.0,,
+9,validation,Binary search,"def bs(a,t): return -1","def bs(a,t): return 0",0.0,0.0,1.0,0.0,1.0,syntax_error,syntax_error
+10,validation,Flatten list,def flat(xs): return xs,def flat(xs): return xs[0],1.0,0.0,1.0,0.0,1.0,,assertion
+11,test,Remove duplicates,def dedup(xs): return list(set(xs)),def dedup(xs): return list(set(xs)),1.0,0.5,1.0,0.0,1.0,,assertion
+12,test,Sum digits,def sd(n): return 0,def sd(n): return 1,1.0,1.0,1.0,0.0,1.0,,
+13,test,Rotate list,"def rot(xs,k): return xs","def rot(xs,k): return xs",0.0,0.0,1.0,0.0,1.0,assertion,assertion
+14,test,GCD,"def gcd(a,b): return a","def gcd(a,b): return a",1.0,1.0,1.0,0.0,1.0,,
+15,test,Transpose matrix,def trans(m): return m,def trans(m): return m,1.0,0.0,1.0,0.0,1.0,,assertion
+16,test,Count words,def cw(s): return len(s.split()),def cw(s): return len(s.split()),1.0,1.0,1.0,0.0,1.0,,
+17,test,Anagram,"def ana(a,b): return True","def ana(a,b): return True",1.0,1.0,1.0,0.0,1.0,,
+18,test,Parse csv,def parse(line): return [],def parse(line): return [1],0.0,0.0,1.0,0.0,1.0,assertion,assertion
+19,test,Topological sort,def topsort(g): return [],def topsort(g): return [0],1.0,0.0,1.0,0.0,1.0,,assertion
+20,test,Clamp values,"def clamp(x,lo,hi): return x","def clamp(x,lo,hi): return x",1.0,1.0,1.0,0.0,1.0,,

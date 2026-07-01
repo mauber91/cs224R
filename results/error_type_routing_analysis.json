@@ -1,0 +1,54 @@
+{
+  "summary": {
+    "n_tasks": 20,
+    "ties": 10,
+    "expensive_strictly_wins": 10,
+    "visible_fail": 5,
+    "borderline_visible_pass_hidden_fail": 5,
+    "borderline_error_types": {
+      "none": 5
+    }
+  },
+  "borderline_policies": [
+    {
+      "policy": "cheap_then_escalate",
+      "subset": "borderline",
+      "lambda": 0.125,
+      "pass_rate": 0.2,
+      "avg_cost_norm": 0.0,
+      "avg_reward": 0.2,
+      "expensive_call_rate": 0.0,
+      "regret_to_oracle": 0.675
+    },
+    {
+      "policy": "routellm_analog_logistic",
+      "subset": "borderline",
+      "lambda": 0.125,
+      "pass_rate": 1.0,
+      "avg_cost_norm": 1.0,
+      "avg_reward": 0.875,
+      "expensive_call_rate": 1.0,
+      "regret_to_oracle": 0.0
+    },
+    {
+      "policy": "hybrid_verifier_learned",
+      "subset": "borderline",
+      "lambda": 0.125,
+      "pass_rate": 1.0,
+      "avg_cost_norm": 1.0,
+      "avg_reward": 0.875,
+      "expensive_call_rate": 1.0,
+      "regret_to_oracle": 0.0
+    },
+    {
+      "policy": "oracle_sequential",
+      "subset": "borderline",
+      "lambda": 0.125,
+      "pass_rate": 1.0,
+      "avg_cost_norm": 1.0,
+      "avg_reward": 0.875,
+      "expensive_call_rate": 1.0,
+      "regret_to_oracle": 0.0
+    }
+  ]
+}

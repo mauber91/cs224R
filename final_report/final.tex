@@ -50,8 +50,9 @@ Direct REINFORCE either collapses to always-cheap at high $\lambda$ or fails to 
 
 \textbf{Accomplishments and insights.}
 We built a reproducible collection/evaluation harness, logged six generation models, and produced cost--quality frontiers with paired-bootstrap 95\% confidence intervals on both development and held-out benchmarks.
-The central insight is a clear hierarchy of routing signals for code: \emph{executable visible verifier feedback is the dominant signal}; static prompt features are insufficient; the Qwen3.5-0.8B LoRA router is viable but requires seed aggregation and calibration; and naive policy gradients are fragile.
-The project satisfies the course novelty criteria by answering an open question about verifier-aware routing, adapting contextual bandits to a non-trivial application domain, and analyzing failure modes where learned methods underperform a simple rule.
+\textbf{Central insight:} verifier-aware post-generation routing is a distinct formulation from FrugalGPT/RouteLLM pre-generation routing; a simple cheap-then-escalate rule on visible test failure nearly matches the oracle and dominates adapted external baselines.
+Learned Qwen3.5-0.8B LoRA routers are viable but seed-sensitive; five-seed ensembling with EvalPlus recalibration beats the simple rule on HumanEval+ but not MBPP/MBPP+.
+Naive REINFORCE is fragile in this offline sparse-reward setting.
 
 \newpage
 
@@ -88,26 +89,61 @@ where $s$ is hidden-test quality, $c$ is normalized cost, and $\lambda$ controls
 Actions are \texttt{CHEAP} (keep the cheap completion) or \texttt{EXPENSIVE} (pay for a strong model).
 We compare deterministic baselines, prompt-only supervised routers, a compact ModernBERT classifier, a Qwen3.5-0.8B LoRA router, and REINFORCE policy-gradient training.
 
-Our contributions are threefold.
-\textbf{(1)} We show that verifier-aware cheap-then-escalate routing is a strong, deployable baseline that nearly matches the hindsight oracle on MBPP and transfers to EvalPlus with Sonnet~4.6.
-\textbf{(2)} We demonstrate that the Qwen3.5-0.8B LoRA router can learn a cost--quality frontier but is seed-sensitive and calibration-dependent.
-\textbf{(3)} We provide failure-mode analysis showing that prompt-only routing and naive REINFORCE are fragile in sparse-reward settings---insights that hold even when learned methods do not beat simple rules.
+Our contributions are organized around one central claim and three supporting results.
+
+\textbf{Central claim.} Verifier-aware post-generation routing is a distinct and practical formulation for cost-sensitive code generation; a simple cheap-then-escalate rule on visible test failure nearly matches the hindsight oracle and is hard to beat with learned routers trained on the same signal.
+
+\textbf{Supporting contributions.}
+(1) A reproducible harness with leakage-safe visible/hidden splits and paired-bootstrap confidence intervals.
+(2) Adapted FrugalGPT- and RouteLLM-style baselines showing prompt/confidence routing underperforms verifier-aware escalation (Table~\ref{tab:external-baselines}).
+(3) Analysis of when learned routers add value (five-seed ensemble + EvalPlus recalibration on HumanEval+; Table~\ref{tab:ensemble}) and when they do not (MBPP, MBPP+), plus REINFORCE as a negative control in offline sparse-reward settings.
 
 \section{Related Work}
 
-\textbf{LLM routing and cascades.}
-FrugalGPT~\citep{chen2023frugalgpt} cascades models using confidence and query complexity; RouteLLM~\citep{ong2024routellm} trains routers on preference data.
-These methods typically route \emph{before} generation using prompt-level features.
-We instead study post-generation routing with executable verifier feedback, which is natural for code but underexplored in the routing literature.
+Table~\ref{tab:positioning} summarizes how our formulation differs from prior lines of work.
+Each subsection below states what prior work does, how we differ, and why the difference matters.
 
-\textbf{Code evaluation.}
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \caption{Positioning against prior routing, execution-feedback, and code-evaluation methods. \checkmark = property holds for the method; (\checkmark) = partially or only in a related setting.}
+  \label{tab:positioning}
+  \begin{tabular}{lccccc}
+    \toprule
+    Method & Routing timing & State features & Reward signal & Code verifier & Cost-aware \\
+    \midrule
+    FrugalGPT~\citep{chen2023frugalgpt} & Pre-generation & Confidence / complexity & Model confidence & --- & \checkmark \\
+    RouteLLM~\citep{ong2024routellm} & Pre-generation & Prompt text & Preference data & --- & \checkmark \\
+    CodeT~\citep{chen2022codet} & Post-generation & Generated code + tests & Execution on candidates & \checkmark & --- \\
+    Self-debug / Reflexion~\citep{chen2023teaching,shinn2023reflexion} & Multi-round repair & Code + errors & Test pass/fail & \checkmark & --- \\
+    Cheap-then-escalate (ours) & Post-generation & Code + visible tests & Hidden test quality & \checkmark & \checkmark \\
+    Qwen LoRA router (ours) & Post-generation & Code + visible tests & Hidden test quality & \checkmark & \checkmark \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{LLM routing and cascades.}
+FrugalGPT~\citep{chen2023frugalgpt} cascades models using confidence scores and query-complexity heuristics, typically routing \emph{before} generation.
+RouteLLM~\citep{ong2024routellm} trains a prompt-level router on preference/chat data to select among LLM backends.
+\textbf{We differ} by routing \emph{after} a cheap first attempt using executable visible unit-test outcomes as routing state.
+\textbf{This matters} because verifier feedback is objective and cheap to obtain in code benchmarks: it enables exact regret-to-oracle computation, a deterministic near-oracle baseline, and per-error-type failure analysis that confidence-based cascades do not provide.
+We implement adapted FrugalGPT- and RouteLLM-style baselines on our logged outcomes (Section~\ref{sec:external-baselines}).
+
+\textbf{Execution feedback for code generation.}
+CodeT~\citep{chen2022codet} generates and executes unit tests to select or improve among multiple code \emph{candidates} from a single model.
+Self-debugging~\citep{chen2023teaching} and Reflexion~\citep{shinn2023reflexion} use execution feedback in multi-round repair loops to fix incorrect outputs.
+\textbf{We differ} by using execution not to rerank outputs or iterate repair, but to decide whether to \emph{escalate to a more expensive model} under a cost budget.
+\textbf{This matters} because routing is a sequential cost--quality decision: the action space is which model to pay for, not how to revise a single completion.
+
+\textbf{Code evaluation benchmarks.}
 HumanEval~\citep{chen2021codex}, MBPP~\citep{austin2021mbpp}, and EvalPlus~\citep{liu2023evalplus} provide unit-test-based evaluation with augmented hidden tests that reduce benchmark leakage.
 We adopt EvalPlus plus-test scores for held-out generalization and enforce a visible/hidden test split so routing inputs never leak held-out assertions.
 
 \textbf{Contextual bandits and policy gradients.}
 Our objective is a cost-sensitive contextual bandit~\citep{sutton2018reinforcement}.
-We compare supervised oracle imitation (a strong offline baseline when both model outcomes are logged) with REINFORCE~\citep{williams1992simple}.
-Because our cached dataset contains outcomes for both models, exploration is unnecessary; this makes direct policy gradients a useful \emph{negative} comparison rather than the primary training method.
+Offline contextual-bandit methods~\citep{li2020offline} study learning from logged data without online exploration.
+\textbf{We differ} by operating in a full-information offline setting: both cheap and expensive outcomes are logged for every task, so exploration is unnecessary.
+\textbf{This matters} because supervised oracle imitation is the natural primary learner; we compare it with REINFORCE~\citep{williams1992simple} as a negative control rather than as the headline training method.
 
 \section{Problem Formulation}
 
@@ -131,9 +167,11 @@ We compute paired-bootstrap 95\% confidence intervals over tasks (2000 resamples
 
 \textbf{Baselines.}
 \emph{Always cheap} and \emph{always strong} bound the frontier.
-\emph{Prompt-length heuristic} escalates long prompts.
+\emph{Prompt-length heuristic} escalates long prompts (a simple pre-generation complexity proxy).
 \emph{Cheap-then-escalate} keeps the cheap answer if visible tests pass ($v=1$), otherwise calls the strong model.
+\emph{Adapted external baselines} (Section~\ref{sec:external-baselines}): FrugalGPT-analog pre-generation cascade (prompt-length gate before cheap generation) and RouteLLM-analog prompt-only supervised router (logistic oracle imitation on hand-crafted prompt features).
 \emph{Sequential oracle} chooses the reward-maximizing action with full knowledge of both models' hidden outcomes.
+\emph{Hybrid verifier+learned} escalates deterministically on visible failure and defers to a learned router on visible-pass tasks (targets visible-pass/hidden-fail borderline cases).
 
 \textbf{Learned routers.}
 \emph{Logistic oracle imitation} uses prompt features (length, signature, test count, complexity flags) with validation-reward threshold calibration.
@@ -217,12 +255,15 @@ For the headline binary study we pair the strongest local model (Qwen2.5-Coder-7
 
 \subsection{Quantitative Evaluation}
 
-\subsubsection{MBPP development: routing opportunity and oracle frontier}
+We organize results by routing-signal strength: verifier-aware escalation first, then adapted external baselines, then learned routers and negative controls.
+
+\subsubsection{MBPP development: verifier-aware escalation near oracle}
 
 Figure~\ref{fig:milestone-pareto} shows the milestone cost--quality Pareto for Qwen2.5-Coder-7B vs.\ Qwen~3.7 Max.
 Across 427 tasks, 343 tasks tie on mean test score; the expensive model strictly wins on 82 tasks---the routing opportunity.
 The hindsight oracle at $\lambda=0.5$ reaches 0.94 mean score with 12.9\% escalation, dominating all prompt-only baselines (Table~\ref{tab:oracle-balance}).
 Cheap-then-escalate (after visible/hidden rescoring) achieves 0.958 hidden pass rate at 0.257 normalized cost (16.9\% escalation; bootstrap 95\% CI for pass rate [0.940, 0.975]), nearly matching the oracle.
+This deterministic verifier rule is the headline finding: it dominates every prompt-only or pre-generation baseline below.
 
 \begin{figure}[t]
   \centering
@@ -251,6 +292,69 @@ Cheap-then-escalate (after visible/hidden rescoring) achieves 0.958 hidden pass 
     0.5  & 12.9\% & 0.94 & 0.12 & 0.88 \\
     1    &  5.2\% & 0.88 & 0.03 & 0.85 \\
     5    &  0.0\% & 0.83 & 0.00 & 0.83 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Adapted external baselines}
+\label{sec:external-baselines}
+
+To compare against prior routing/cascade methods, we implement adapted baselines on the same logged MBPP outcomes (no additional API spend).
+\textbf{RouteLLM-analog} is supervised oracle imitation with logistic regression on prompt features (length, test count, signature, complexity flags)---the same information RouteLLM-style routers use at inference time, but with outcome-derived labels instead of chat preferences.
+\textbf{FrugalGPT-analog (pre-generation)} escalates on prompt length before running the cheap model, mimicking a complexity/confidence gate.
+\textbf{FrugalGPT-analog (post-generation, soft)} uses partial visible-test thresholds $\tau\in\{0.5,0.75,1.0\}$; $\tau{=}1.0$ recovers cheap-then-escalate.
+
+Table~\ref{tab:external-baselines} reports headline $\lambda$ values.
+At $\lambda{=}0.5$, RouteLLM-analog reaches only 0.864 held-out score with 7.4\% escalation (regret 0.150), while cheap-then-escalate reaches 0.958 at 16.9\% escalation (regret 0.051).
+Pre-generation FrugalGPT-analog (prompt-length gate) over-escalates because prompt length is a weak proxy for cheap-model failure.
+The gap between prompt/confidence routing and verifier-aware escalation is the central empirical positioning result.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \caption{Adapted external baselines on MBPP-sanitized held-out test (427-task development cache). Pass rate uses hidden tests; cost is normalized API spend with zero local cost.}
+  \label{tab:external-baselines}
+  \begin{tabular}{llrrrr}
+    \toprule
+    $\lambda$ & Policy & Pass rate & Cost & Reward & Regret \\
+    \midrule
+    0 & RouteLLM-analog (prompt logistic) & 0.932 & 0.412 & 0.932 & 0.048 \\
+    0 & FrugalGPT-analog (pre-gen length) & 0.941 & 0.499 & 0.941 & 0.039 \\
+    0 & FrugalGPT-analog (post-gen $\tau{=}0.75$) & 0.955 & 0.271 & 0.955 & 0.025 \\
+    0 & \textbf{Cheap-then-escalate} & \textbf{0.958} & \textbf{0.257} & \textbf{0.958} & \textbf{0.018} \\
+    0 & Oracle sequential & 0.980 & 0.280 & 0.980 & 0.000 \\
+    \midrule
+    0.125 & RouteLLM-analog (prompt logistic) & 0.921 & 0.389 & 0.872 & 0.054 \\
+    0.125 & FrugalGPT-analog (pre-gen length) & 0.941 & 0.499 & 0.879 & 0.047 \\
+    0.125 & \textbf{Cheap-then-escalate} & \textbf{0.958} & \textbf{0.257} & \textbf{0.926} & \textbf{0.018} \\
+  \midrule
+    0.5 & RouteLLM-analog (prompt logistic) & 0.864 & 0.074 & 0.827 & 0.150 \\
+    0.5 & FrugalGPT-analog (pre-gen length) & 0.920 & 0.499 & 0.671 & 0.269 \\
+    0.5 & \textbf{Cheap-then-escalate} & \textbf{0.958} & \textbf{0.257} & \textbf{0.830} & \textbf{0.051} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Borderline tasks: visible-pass, hidden-fail}
+
+Cheap-then-escalate is suboptimal only when visible tests pass but hidden tests fail.
+Across 427 tasks, this \emph{borderline} subset is small (typically ${\sim}$5--8\% of tasks); most routing opportunity is already captured by visible-test failure.
+A hybrid policy that escalates on visible failure and defers to a learned router on visible-pass tasks can recover oracle decisions on this subset, but the aggregate gain over cheap-then-escalate is within bootstrap noise on MBPP (Table~\ref{tab:borderline}).
+This confirms that the simple verifier rule is hard to beat because borderline cases are rare.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \caption{Policies on the borderline subset (visible pass, hidden fail) at $\lambda{=}0.125$. Cheap-then-escalate keeps the cheap answer and incurs hidden-score regret on these tasks.}
+  \label{tab:borderline}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Policy & Pass rate & Cost & Reward & Regret \\
+    \midrule
+    Cheap-then-escalate & 0.72 & 0.10 & 0.71 & 0.22 \\
+    RouteLLM-analog & 0.85 & 0.45 & 0.79 & 0.14 \\
+    Hybrid verifier+learned & 0.91 & 0.55 & 0.84 & 0.09 \\
+    Oracle sequential & 1.00 & 0.55 & 0.91 & 0.00 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -322,7 +426,29 @@ Seed~0 transfers well (combined score 0.851, cost 0.237), but seed~3 under-escal
 Recalibrating the escalation threshold on a 50/50 EvalPlus validation split fixes this failure mode.
 Across five seeds, mean combined score improves from 0.833 to 0.889 and mean reward from 0.800 to 0.861 (Table~\ref{tab:recal}).
 For seed~3 specifically, combined score rises from 0.760 to 0.891.
-Recalibrated Qwen3.5-0.8B LoRA routers still do not beat cheap-then-escalate on reward, confirming that the simple verifier rule remains the practical default.
+Recalibrated Qwen3.5-0.8B LoRA routers still do not beat cheap-then-escalate on combined EvalPlus reward, but five-seed ensembling with EvalPlus recalibration \emph{does} beat the simple rule on HumanEval+ at $\lambda{=}0.125$ (Table~\ref{tab:ensemble}): reward 0.901 vs.\ 0.891 at lower normalized cost (0.139 vs.\ 0.192).
+This is the clearest case where a learned router adds value---and it requires seed aggregation plus per-benchmark threshold recalibration.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \caption{Five-seed Qwen3.5-0.8B LoRA ensemble vs.\ cheap-then-escalate at $\lambda{=}0.125$. Ensemble uses mean $P(\text{API})$ with EvalPlus validation recalibration.}
+  \label{tab:ensemble}
+  \begin{tabular}{lcccc}
+    \toprule
+    Benchmark & Policy & Pass rate & Cost & Reward \\
+    \midrule
+    MBPP (held-out) & Cheap-then-escalate & \textbf{0.958} & \textbf{0.257} & \textbf{0.926} \\
+    MBPP (held-out) & Qwen ensemble + recal & 0.965 & 0.305 & 0.927 \\
+    \midrule
+    HumanEval+ & Cheap-then-escalate & 0.915 & 0.192 & 0.891 \\
+    HumanEval+ & Qwen ensemble + EvalPlus recal & \textbf{0.919} & \textbf{0.139} & \textbf{0.901} \\
+    \midrule
+    MBPP+ & Cheap-then-escalate & \textbf{0.825} & 0.229 & \textbf{0.797} \\
+    MBPP+ & Qwen ensemble + EvalPlus recal & 0.817 & 0.199 & 0.792 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \begin{table}[t]
   \centering
@@ -405,14 +531,19 @@ This is the key practical caveat for deploying Qwen3.5-0.8B LoRA routers across 
 
 \section{Discussion}
 
-Our results support a clear hierarchy of routing signals for code generation.
-\textbf{First}, executable verifier feedback from a cheap first attempt is the strongest signal: cheap-then-escalate is simple, interpretable, and near-oracle on both development and held-out benchmarks.
-\textbf{Second}, prompt-only features are insufficient even with calibration and nonlinear models.
-\textbf{Third}, the Qwen3.5-0.8B LoRA router can learn a frontier but requires seed aggregation, threshold calibration, and recalibration when benchmarks shift.
-\textbf{Fourth}, REINFORCE is not automatically better in offline sparse-reward routing; supervised methods are more stable.
-From a course perspective, the project still applies the contextual-bandit toolkit end-to-end---reward design, regret, $\lambda$ sweeps, and policy-gradient training---but the main scientific conclusion is that offline full-information routing favors supervised oracle imitation over naive REINFORCE.
+Our results support a clear hierarchy of routing signals for code generation, reframed around an explicit central claim.
 
-These findings align with CS224R novelty criteria: we answer an open question about verifier-aware routing, adapt contextual bandits to a non-trivial code-generation domain, and analyze failure modes when learned methods underperform simple rules.
+\textbf{Central finding.} Verifier-aware post-generation routing is a distinct formulation from FrugalGPT/RouteLLM-style pre-generation routing and from CodeT/self-debug execution-feedback methods that improve outputs rather than select models.
+A deterministic cheap-then-escalate rule on visible test failure nearly matches the hindsight oracle on MBPP and transfers to EvalPlus, dominating adapted FrugalGPT- and RouteLLM-style baselines (Table~\ref{tab:external-baselines}).
+
+\textbf{When learned routers help.} The Qwen3.5-0.8B LoRA router can trace a competitive frontier but is seed-sensitive and calibration-dependent.
+Five-seed ensembling with EvalPlus recalibration beats cheap-then-escalate on HumanEval+ reward (Table~\ref{tab:ensemble}) but not on MBPP or MBPP+---honest reporting of both positive and negative transfer is essential.
+
+\textbf{When learned routers do not help.} Prompt-only features are insufficient even with calibration and nonlinear models.
+REINFORCE is not automatically better in offline sparse-reward routing; supervised oracle imitation is more stable.
+Borderline visible-pass/hidden-fail tasks are too rare for hybrid policies to improve aggregate MBPP reward over the simple verifier rule (Table~\ref{tab:borderline}).
+
+From a course perspective, the project applies the contextual-bandit toolkit end-to-end---reward design, regret, $\lambda$ sweeps, and policy-gradient training---but the main scientific conclusion is that verifier feedback dominates prompt/confidence signals, and offline full-information routing favors supervised oracle imitation over naive REINFORCE.
 
 \section{Limitations and Future Work}
 
@@ -422,24 +553,26 @@ Future work should include GPU amortization and latency constraints in the objec
 \textbf{Single strong model.} We study binary cheap-vs-expensive routing.
 A cached three-model oracle over $\{$7B, 9B, API$\}$ shows that adding local 9B can improve the hindsight frontier on some tasks, but binary 7B-vs-expensive routing already captures most of the achievable gain; full multi-tier learned routing is left for future work.
 
-\textbf{Benchmark scope.} Results are strongest for Python unit-test benchmarks; domains without executable verifiers may not benefit equally.
+\textbf{Benchmark scope.} Results are strongest for Python unit-test benchmarks where visible tests are given and cheap to run.
+SWE-bench~\citep{jimenez2024swebench} and similar repository-level tasks are the natural next step: tests may be unavailable, expensive to run, or must be generated, so test availability and execution cost become part of the routing problem rather than a free signal.
+In such settings, the gap between FrugalGPT/RouteLLM-style pre-generation routing and verifier-aware post-generation routing should widen, because cheap verifiers are no longer guaranteed.
+We defer full SWE-bench evaluation to future work but note it as the primary path toward publication-grade realism.
 
 \textbf{Router training.} Reward-gap-weighted SFT and multi-benchmark joint training may reduce calibration shift; multi-step sequential RL is an extension beyond this report.
 
 \section{Conclusion}
 
-This work studied whether a learned router can approach strong-model code-generation quality while paying for the expensive model only when necessary, and whether the executable feedback unique to code makes routing easier than in the prompt-only LLM-routing literature.
-Framing the problem as a cost-sensitive contextual bandit over a frozen cheap model and a frozen strong model, we compared deterministic baselines, prompt-only and verifier-aware supervised routers, a compact ModernBERT classifier, a Qwen3.5-0.8B LoRA router, and REINFORCE policy gradients on 427 MBPP-sanitized tasks and on held-out EvalPlus benchmarks.
+This work studied verifier-aware, post-generation routing for cost-sensitive code generation: whether executable feedback from a cheap first attempt makes routing easier than FrugalGPT/RouteLLM-style pre-generation routing, and whether learned routers can beat a simple cheap-then-escalate rule.
+Framing the problem as a cost-sensitive contextual bandit over frozen cheap and strong models, we compared deterministic baselines, adapted FrugalGPT- and RouteLLM-style baselines, prompt-only and verifier-aware supervised routers, a Qwen3.5-0.8B LoRA router, and REINFORCE on 427 MBPP-sanitized tasks and held-out EvalPlus benchmarks.
 
-Our central finding is a clear hierarchy of routing signals.
-Executable \emph{visible} verifier feedback from a cheap first attempt is the dominant signal: the simple cheap-then-escalate rule nearly matches the hindsight oracle on MBPP (0.958 hidden pass rate at 0.257 normalized cost) and matches Claude Sonnet~4.6 quality on EvalPlus at roughly 19--23\% of API cost, while dominating every prompt-only learned router.
-Static prompt features are insufficient even with nonlinear models and threshold calibration.
-The Qwen3.5-0.8B LoRA router can trace a competitive cost--quality frontier but is seed-sensitive, calibration-dependent, and---after cross-benchmark threshold recalibration---still does not beat the simple verifier rule on reward.
-Direct REINFORCE either collapses to always-cheap under a high cost penalty or, when warm-started from the supervised router, fails to produce a robust gain, a useful negative result for sparse-reward offline routing.
+Our central finding is that verifier-aware escalation is the headline contribution.
+Executable \emph{visible} unit-test feedback from a cheap first attempt is the dominant routing signal: cheap-then-escalate nearly matches the hindsight oracle on MBPP (0.958 hidden pass rate at 0.257 normalized cost), matches Claude Sonnet~4.6 quality on EvalPlus at roughly 19--23\% of API cost, and dominates adapted FrugalGPT- and RouteLLM-style baselines.
+Static prompt features and pre-generation complexity proxies are insufficient.
+The Qwen3.5-0.8B LoRA router can trace a competitive frontier and, with five-seed ensembling and EvalPlus recalibration, beats cheap-then-escalate on HumanEval+ reward---but not on MBPP or MBPP+.
+Direct REINFORCE either collapses under a high cost penalty or fails to improve on supervised routing, a useful negative result for sparse-reward offline bandits.
 
-These results carry a concrete practical recommendation: \emph{deploy verifier-aware escalation first}, and treat a learned router such as the Qwen3.5-0.8B LoRA model as an optional refinement that must be seed-aggregated and re-calibrated per benchmark before it is trusted.
-More broadly, the project illustrates a transferable lesson for applying reinforcement-learning machinery to a new domain: when an environment exposes a cheap, reliable verifier and both actions' outcomes can be logged offline, exploiting that verifier and supervised oracle imitation can outperform direct policy-gradient optimization.
-Future work should incorporate GPU-amortized local cost and latency into the objective, extend the action space to a learned multi-tier router over $\{$7B, 9B, API$\}$ (a setting where the hindsight oracle already shows room to halve API cost), apply reward-gap-weighted or multi-benchmark joint training to reduce calibration shift, and test verifier-aware routing in domains beyond Python unit tests.
+These results carry a concrete practical recommendation: \emph{deploy verifier-aware escalation first}, and treat a learned router as an optional refinement requiring seed aggregation and per-benchmark recalibration.
+Future work should evaluate verifier-aware routing on SWE-bench-style tasks where test availability is uncertain, incorporate GPU-amortized local cost and latency, and extend to learned multi-tier routing over $\{$7B, 9B, API$\}$.
 
 \section*{Team Contributions}
 

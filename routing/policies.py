@@ -90,3 +90,97 @@ def random_matched_rate(row: pd.Series, p_expensive: float, rng: np.random.Gener
 
 def oracle_chooser(lam: float) -> Callable[[pd.Series], int]:
     return lambda row: oracle_action(row, lam)
+
+
+def apply_frugalgpt_pregen_cascade(
+    df: pd.DataFrame,
+    *,
+    median_len: float,
+    score_suffix: str = "hidden_score",
+) -> pd.DataFrame:
+    """
+    FrugalGPT-analog: pre-generation cascade using prompt complexity proxy.
+
+    Escalates to the strong model before cheap generation when the prompt is
+    longer than ``median_len``; otherwise keeps the cheap completion only.
+    """
+    cheap_score_col = f"cheap_{score_suffix}"
+    expensive_score_col = f"expensive_{score_suffix}"
+    out = df.copy()
+    actions = out.apply(
+        lambda row, med=median_len: prompt_length_heuristic(row, med),
+        axis=1,
+    )
+    out["action"] = actions
+    out["score"] = np.where(
+        actions == ACTION_EXPENSIVE,
+        out[expensive_score_col],
+        out[cheap_score_col],
+    )
+    out["cost_norm"] = np.where(
+        actions == ACTION_EXPENSIVE,
+        out["expensive_cost_norm"],
+        out["cheap_cost_norm"],
+    )
+    return out
+
+
+def apply_frugalgpt_postgen_soft_cascade(
+    df: pd.DataFrame,
+    *,
+    min_visible_score: float = 1.0,
+    visible_score_col: str = "cheap_visible_score",
+    score_suffix: str = "hidden_score",
+) -> pd.DataFrame:
+    """FrugalGPT-analog: post-generation cascade with a soft visible-test threshold."""
+    return apply_cheap_then_escalate(
+        df,
+        visible_score_col=visible_score_col,
+        min_visible_score=min_visible_score,
+        score_suffix=score_suffix,
+    )
+
+
+def apply_hybrid_verifier_learned(
+    df: pd.DataFrame,
+    escalate_probability: np.ndarray,
+    *,
+    threshold: float = 0.5,
+    visible_score_col: str = "cheap_visible_score",
+    min_visible_score: float = 1.0,
+    score_suffix: str = "hidden_score",
+) -> pd.DataFrame:
+    """
+    Hybrid policy: deterministic escalation on visible failure; learned router
+    on visible-pass tasks (catches visible-pass / hidden-fail borderline cases).
+    """
+    if len(escalate_probability) != len(df):
+        raise ValueError(
+            f"escalate_probability length {len(escalate_probability)} "
+            f"!= dataframe length {len(df)}"
+        )
+    cheap_score_col = f"cheap_{score_suffix}"
+    expensive_score_col = f"expensive_{score_suffix}"
+    out = df.copy()
+    visible_fail = out[visible_score_col].astype(float) < min_visible_score
+    learned_escalate = escalate_probability >= threshold
+    actions = (visible_fail | learned_escalate).astype(int)
+    out["action"] = actions
+    out["score"] = np.where(
+        actions == ACTION_EXPENSIVE,
+        out[expensive_score_col],
+        out[cheap_score_col],
+    )
+    out["cost_norm"] = out["cheap_cost_norm"] + np.where(
+        actions == ACTION_EXPENSIVE,
+        out["expensive_cost_norm"],
+        0.0,
+    )
+    return out
+
+
+# RouteLLM-style prompt-only routing is implemented as supervised oracle imitation
+# (logistic / ModernBERT on prompt features). See routing.external_baselines.
+ROUTE_LLM_ANALOG_POLICY = "routellm_analog_logistic"
+FRUGALGPT_PREGEN_POLICY = "frugalgpt_analog_pregen"
+FRUGALGPT_POSTGEN_SOFT_POLICY = "frugalgpt_analog_postgen_soft"
