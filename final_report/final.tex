@@ -47,7 +47,9 @@ All generation models are frozen; only the router is trained.
 \textbf{Experiments and main findings.}
 On 427 MBPP-sanitized tasks with a leakage-safe visible/hidden test split, a simple deterministic cheap-then-escalate policy reaches \textbf{0.958} hidden pass rate at \textbf{0.257} normalized API cost while escalating on only 16.9\% of tasks---nearly matching the hindsight oracle and dominating every prompt-only learned router.
 The Qwen3.5-0.8B LoRA router is viable (best cost-quality point 0.961 pass rate at 0.224 cost) but seed-sensitive and does not reliably beat the simple verifier rule.
-On held-out EvalPlus benchmarks with Claude Sonnet~4.6 as the strong model, cheap-then-escalate matches Sonnet-level plus-test quality at \textbf{19--23\%} of normalized API spend (HumanEval+: 0.915 at 0.192 cost; MBPP+: 0.825 at 0.229), and an MBPP-trained Qwen3.5-0.8B LoRA router transfers only after cross-benchmark threshold recalibration (combined score 0.853$\to$0.871).
+On held-out EvalPlus benchmarks with Claude Sonnet~4.6 as the strong model, cheap-then-escalate shows no detected plus-test quality loss at \textbf{19--23\%} of normalized API spend.
+In the post-hoc publication-designated primary analysis on MBPP+ at $\lambda=0.125$, it improves reward over always-Sonnet by $0.099$ (paired 95\% CI [$0.069$, $0.128$]) while satisfying a 3-point absolute quality non-inferiority guardrail ($\Delta\text{quality}=0.003$ [$-0.026$, $0.029$]).
+An MBPP-trained Qwen3.5-0.8B LoRA router transfers only after cross-benchmark threshold recalibration (combined score 0.853$\to$0.871).
 Direct REINFORCE either collapses to always-cheap at high $\lambda$ or fails to improve on supervised routing, a useful negative result in this sparse-reward offline setting.
 
 \textbf{Accomplishments and insights.}
@@ -67,7 +69,8 @@ We study \emph{verifier-aware cost-sensitive routing}: a contextual bandit that 
 Unlike prompt-only LLM routers, our setting exposes \emph{executable visible unit-test feedback} from a cheap first attempt as routing state.
 On 427 MBPP-sanitized tasks with leakage-safe hidden scoring, a deterministic cheap-then-escalate policy reaches 0.958 hidden pass rate at 0.257 normalized API cost (16.9\% escalation), nearly matching the hindsight oracle and outperforming prompt-only learned routers.
 A Qwen3.5-0.8B LoRA router is viable (best point: 0.961 pass rate at 0.224 cost) but does not reliably beat the simple verifier rule.
-On held-out EvalPlus benchmarks with Claude Sonnet~4.6 as the strong model, cheap-then-escalate matches Sonnet-level plus-test quality at 19--23\% of normalized API spend.
+On held-out EvalPlus benchmarks with Claude Sonnet~4.6 as the strong model, cheap-then-escalate shows no detected plus-test quality loss at 19--23\% of normalized API spend.
+On the publication-designated primary MBPP+ comparison at $\lambda=0.125$, reward improves by 0.099 (paired 95\% CI [0.069, 0.128]) and the quality lower confidence bound clears a post-hoc 3-point non-inferiority guardrail.
 Direct REINFORCE collapses or yields unstable gains in this sparse-reward offline setting.
 \textbf{Key insight:} for code generation, visible verifier feedback is the dominant routing signal; the Qwen3.5-0.8B LoRA router requires careful cross-benchmark calibration and still struggles to beat a simple escalation rule.
 \end{abstract}
@@ -166,6 +169,12 @@ We selected the strong model deliberately: an initial EvalPlus run used Qwen2.5-
 \textbf{Cost grid.}
 Pre-registered $\lambda \in \{0, 0.05, 0.1, 0.2, 0.5, 1, 2, 5\}$.
 Qwen3.5-0.8B LoRA router operating point: $\lambda=0.125$.
+
+\textbf{Primary analysis designation.}
+For this publication revision, we designate MBPP+ as the primary benchmark because it is the larger, less ceiling-saturated EvalPlus benchmark; HumanEval+ is a secondary replication benchmark.
+The primary comparison is cheap-then-escalate versus always-Sonnet, the primary endpoint is paired reward difference at $\lambda=0.125$, and quality is a guardrail with a 3-percentage-point absolute non-inferiority margin.
+We declare non-inferiority when the lower bound of the two-sided paired-bootstrap 95\% CI for $\Delta\text{quality}$ exceeds $-0.03$, a conservative criterion relative to the conventional one-sided test.
+This designation was made after inspecting the course-project results, so it is explicitly post hoc rather than preregistered; the remaining benchmarks, policies, and $\lambda$ grid are secondary or sensitivity analyses, and prospective confirmation requires a fresh benchmark or generation sample.
 
 \textbf{Seeds and variance.}
 Cached code generations use greedy decoding with a single RNG seed ($T{=}0$, $n{=}1$, seed~0); all routing experiments replay these fixed completions.
@@ -285,7 +294,7 @@ This is a property of threshold calibration on the cost grid, not a training fai
 \subsubsection{EvalPlus generalization with Sonnet~4.6}
 
 Figure~\ref{fig:evalplus} and Table~\ref{tab:evalplus} show held-out EvalPlus results at $\lambda=0$ with bootstrap 95\% CIs.
-Cheap-then-escalate matches always-Sonnet plus-test quality at 19--23\% of normalized API cost.
+Cheap-then-escalate has the same or slightly higher point-estimate quality as always-Sonnet at 19--23\% of normalized API cost; paired differences are reported below rather than interpreted as formal equivalence.
 
 \begin{figure}[!htbp]
   \centering
@@ -316,6 +325,29 @@ Cheap-then-escalate matches always-Sonnet plus-test quality at 19--23\% of norma
   \end{tabular}
 \end{table}
 
+\paragraph{Primary analysis.}
+Table~\ref{tab:primary-analysis} reports the publication-designated MBPP+ comparison at $\lambda=0.125$.
+Cheap-then-escalate improves the primary reward endpoint by 0.099 (95\% CI [0.069, 0.128]) and reduces normalized cost by 0.771 [0.715, 0.826].
+Its quality difference is 0.003 [${-}$0.026, 0.029]; because the lower bound exceeds the ${-}$0.030 guardrail, it meets the designated non-inferiority criterion.
+These are post-hoc results and therefore motivate, but do not replace, prospective confirmation.
+
+\begin{table}[!htbp]
+  \centering
+  \footnotesize
+  \caption{Primary MBPP+ analysis: cheap-then-escalate minus always-Sonnet at $\lambda=0.125$, with task-paired bootstrap 95\% CIs.}
+  \label{tab:primary-analysis}
+  \begin{tabular}{lccc}
+    \toprule
+    Endpoint & Difference [95\% CI] & Criterion & Result \\
+    \midrule
+    Reward (primary) & 0.099 [0.069, 0.128] & lower CI $>0$ & improvement detected \\
+    Quality (guardrail) & 0.003 [$-0.026$, 0.029] & lower CI $>-0.030$ & non-inferior \\
+    Normalized cost & $-0.771$ [$-0.826$, $-0.715$] & descriptive & 77.1\% lower \\
+    Escalation rate & $-0.823$ [$-0.862$, $-0.783$] & descriptive & 82.3 points lower \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \subsubsection{Cross-benchmark transfer and recalibration}
 
 We evaluate MBPP-trained Qwen3.5-0.8B LoRA routers on EvalPlus without recalibration at $\lambda=0.125$.
@@ -339,6 +371,30 @@ Recalibrated Qwen3.5-0.8B LoRA routers still do not beat cheap-then-escalate on 
     HumanEval+ & 0.886 & 0.848 & 0.893 & 0.868 \\
     MBPP+      & 0.837 & 0.809 & 0.855 & 0.833 \\
     Combined   & 0.853 & 0.822 & 0.871 & 0.846 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Paired policy differences.}
+Table~\ref{tab:paired-deltas} reports task-paired policy differences (left policy minus right policy).
+For cheap-then-escalate versus always-Sonnet, the quality intervals include zero and extend to roughly $\pm3$ percentage points, so the supported claim is no \emph{detected} quality loss rather than statistical equivalence.
+The normalized-cost reductions are large and precise: $-0.808$ on HumanEval+ and $-0.771$ on MBPP+.
+On the combined held-out EvalPlus test split, the recalibrated five-seed Qwen mean does not reliably improve over cheap-then-escalate in reward ($\Delta=-0.0014$, 95\% CI [$-0.0037$, $0.0004$]) and escalates slightly more often ($\Delta=0.0049$ [$0.0007$, $0.0097$]).
+For the Qwen comparison, per-task outcomes are averaged across the five trained seed policies before bootstrapping tasks; its interval therefore conditions on this five-seed policy set.
+
+\begin{table}[!htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \caption{Paired mean differences with task-bootstrap 95\% CIs. Differences are left policy minus right policy. The first two rows use $\lambda=0$; the Qwen row uses $\lambda=0.125$ on the combined held-out test split.}
+  \label{tab:paired-deltas}
+  \begin{tabular}{llcccc}
+    \toprule
+    Dataset & Comparison & $\Delta$ score & $\Delta$ cost & $\Delta$ reward & $\Delta$ escalation \\
+    \midrule
+    HumanEval+ & rule $-$ Sonnet & 0.000 [$-$.030, .030] & $-$.808 [$-$.886, $-$.736] & 0.000 [$-$.030, .030] & $-$.854 [$-$.903, $-$.799] \\
+    MBPP+ & rule $-$ Sonnet & .003 [$-$.026, .029] & $-$.771 [$-$.826, $-$.715] & .003 [$-$.026, .029] & $-$.823 [$-$.862, $-$.783] \\
+    Combined & Qwen mean $-$ rule & $-$.001 [$-$.003, .001] & .006 [$-$.000, .012] & $-$.001 [$-$.004, .000] & .005 [.001, .010] \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -434,7 +490,8 @@ This work studied whether a learned router can approach strong-model code-genera
 Framing the problem as a cost-sensitive contextual bandit over a frozen cheap model and a frozen strong model, we compared deterministic baselines, prompt-only and verifier-aware supervised routers, a compact ModernBERT classifier, a Qwen3.5-0.8B LoRA router, and REINFORCE policy gradients on 427 MBPP-sanitized tasks and on held-out EvalPlus benchmarks.
 
 Our central finding is a clear hierarchy of routing signals.
-Executable \emph{visible} verifier feedback from a cheap first attempt is the dominant signal: the simple cheap-then-escalate rule nearly matches the hindsight oracle on MBPP (0.958 hidden pass rate at 0.257 normalized cost) and matches Claude Sonnet~4.6 quality on EvalPlus at roughly 19--23\% of API cost, while dominating every prompt-only learned router.
+Executable \emph{visible} verifier feedback from a cheap first attempt is the dominant signal: the simple cheap-then-escalate rule nearly matches the hindsight oracle on MBPP (0.958 hidden pass rate at 0.257 normalized cost) and shows no detected quality loss relative to Claude Sonnet~4.6 on EvalPlus at roughly 19--23\% of API cost, while dominating every prompt-only learned router.
+In the post-hoc publication-designated primary MBPP+ analysis at $\lambda=0.125$, it improves reward by 0.099 [0.069, 0.128] and meets the 3-point quality non-inferiority guardrail; this result requires prospective confirmation on fresh data.
 Static prompt features are insufficient even with nonlinear models and threshold calibration.
 The Qwen3.5-0.8B LoRA router can trace a competitive cost--quality frontier but is seed-sensitive, calibration-dependent, and---after cross-benchmark threshold recalibration---still does not beat the simple verifier rule on reward.
 Direct REINFORCE either collapses to always-cheap under a high cost penalty or, when warm-started from the supervised router, fails to produce a robust gain, a useful negative result for sparse-reward offline routing.

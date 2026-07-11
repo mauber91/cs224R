@@ -14,7 +14,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 import pandas as pd
 
-from routing.bootstrap import paired_bootstrap_policy_metrics
+from routing.bootstrap import (
+    paired_bootstrap_policy_deltas,
+    paired_bootstrap_policy_metrics,
+)
 from routing.evaluation_protocol import stable_task_split
 from routing.metrics import evaluate_policy
 from routing.policies import apply_cheap_then_escalate
@@ -30,6 +33,9 @@ TABLES_DIR = FINAL_REPORT_DIR / "tables"
 LOCAL_COST_FRACTIONS = (0.0, 0.05, 0.10, 0.20)
 LAMBDAS = (0.0, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0)
 HEADLINE_LAMBDAS = (0.0, 0.5)
+PRIMARY_DATASET = "mbpp"
+PRIMARY_LAMBDA = 0.125
+PRIMARY_QUALITY_NONINFERIORITY_MARGIN = 0.03
 EVALPLUS_POLICIES = (
     "always_cheap",
     "always_strong",
@@ -51,11 +57,15 @@ def main() -> None:
     sensitivity_df = run_local_cost_sensitivity(tables, figures)
     bootstrap_df = run_evalplus_bootstrap_cis(tables)
     recalibration_df = run_qwen_recalibration(tables)
+    paired_df = run_headline_paired_comparisons(tables, recalibration_df)
+    primary_df = run_primary_analysis(tables)
 
     summary = {
         "local_cost_sensitivity": sensitivity_df.to_dict(orient="records"),
         "evalplus_bootstrap": bootstrap_df.to_dict(orient="records"),
         "qwen_recalibration": recalibration_df.to_dict(orient="records"),
+        "headline_paired_comparisons": paired_df.to_dict(orient="records"),
+        "primary_analysis": primary_df.to_dict(orient="records"),
     }
     out_json = args.output_dir / "analysis_summary.json"
     out_json.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -344,6 +354,141 @@ def run_qwen_recalibration(tables: Path) -> pd.DataFrame:
     )
     summary.to_csv(tables / "qwen_evalplus_recalibration_summary.csv", index=False)
     print(f"Wrote {tables / 'qwen_evalplus_recalibration.csv'}")
+    return out
+
+
+def run_headline_paired_comparisons(
+    tables: Path,
+    recalibration: pd.DataFrame,
+) -> pd.DataFrame:
+    """Compare headline policies using paired task-level bootstrap deltas."""
+    rows_by_dataset = load_evalplus_rows()
+    records: list[dict] = []
+
+    for dataset in ("humaneval", "mbpp"):
+        rows = rows_by_dataset[dataset]
+        left = policy_frame(rows, "cheap_then_escalate", lam=0.0)
+        right = policy_frame(rows, "always_strong", lam=0.0)
+        records.append(
+            {
+                "comparison": "cheap_then_escalate_minus_always_strong",
+                "dataset": dataset,
+                "lambda": 0.0,
+                "uncertainty": "paired_task_bootstrap",
+                **paired_bootstrap_policy_deltas(
+                    left,
+                    right,
+                    lam=0.0,
+                    n_resamples=2000,
+                    seed=0,
+                ),
+            }
+        )
+
+    lam = 0.125
+    for dataset in ("humaneval", "mbpp", "combined"):
+        rows = rows_by_dataset[dataset]
+        examples = build_router_examples(rows, lam)
+        for example in examples:
+            example["split"] = stable_task_split(example["task_id"])
+        test_rows = [row for row in examples if row["split"] == "test"]
+        test_ids = {row["task_id"] for row in test_rows}
+
+        seed_frames: list[pd.DataFrame] = []
+        for router_seed in range(5):
+            threshold_row = recalibration[
+                (recalibration["dataset"] == dataset)
+                & (recalibration["seed"] == router_seed)
+            ]
+            if len(threshold_row) != 1:
+                raise ValueError(
+                    f"expected one recalibration row for {dataset=} {router_seed=}"
+                )
+            threshold = float(threshold_row.iloc[0]["recalibrated_threshold"])
+            pred_path = (
+                RESULTS_DIR
+                / "qwen_evalplus_sonnet46_predictions"
+                / f"{dataset}_seed_{router_seed}_predictions.jsonl"
+            )
+            probability_by_task = {
+                row["task_id"]: float(row["escalate_probability"])
+                for row in (
+                    json.loads(line)
+                    for line in pred_path.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                )
+            }
+            if not test_ids <= probability_by_task.keys():
+                missing = sorted(test_ids - probability_by_task.keys())
+                raise ValueError(f"missing Qwen probabilities: {missing[:5]}")
+            probabilities = np.array(
+                [probability_by_task[row["task_id"]] for row in test_rows],
+                dtype=float,
+            )
+            _, predictions = evaluate_rows(test_rows, probabilities, threshold)
+            seed_frames.append(pd.DataFrame(predictions))
+
+        qwen_mean = (
+            pd.concat(seed_frames, ignore_index=True)
+            .groupby("task_id", as_index=False)[["score", "cost_norm", "action"]]
+            .mean()
+        )
+        cascade = policy_frame(rows, "cheap_then_escalate", lam=lam)
+        cascade = cascade[cascade["task_id"].isin(test_ids)].copy()
+        records.append(
+            {
+                "comparison": "qwen_recalibrated_5seed_mean_minus_cheap_then_escalate",
+                "dataset": dataset,
+                "lambda": lam,
+                "uncertainty": "paired_task_bootstrap_conditional_on_5_router_seeds",
+                **paired_bootstrap_policy_deltas(
+                    qwen_mean,
+                    cascade,
+                    lam=lam,
+                    n_resamples=2000,
+                    seed=0,
+                ),
+            }
+        )
+
+    out = pd.DataFrame(records)
+    out.to_csv(tables / "headline_paired_comparisons.csv", index=False)
+    print(f"Wrote {tables / 'headline_paired_comparisons.csv'}")
+    return out
+
+
+def run_primary_analysis(tables: Path) -> pd.DataFrame:
+    """Evaluate the post-hoc publication-designated primary comparison."""
+    rows = load_evalplus_rows()[PRIMARY_DATASET]
+    cascade = policy_frame(rows, "cheap_then_escalate", lam=PRIMARY_LAMBDA)
+    strong = policy_frame(rows, "always_strong", lam=PRIMARY_LAMBDA)
+    deltas = paired_bootstrap_policy_deltas(
+        cascade,
+        strong,
+        lam=PRIMARY_LAMBDA,
+        n_resamples=2000,
+        seed=0,
+    )
+    quality_ci_low = float(deltas["pass_rate_delta_ci_low"])
+    reward_ci_low = float(deltas["avg_reward_delta_ci_low"])
+    record = {
+        "designation": "post_hoc_publication_revision",
+        "dataset": PRIMARY_DATASET,
+        "comparison": "cheap_then_escalate_minus_always_strong",
+        "primary_endpoint": "avg_reward_delta",
+        "quality_guardrail": "pass_rate_delta",
+        "lambda": PRIMARY_LAMBDA,
+        "quality_noninferiority_margin": PRIMARY_QUALITY_NONINFERIORITY_MARGIN,
+        "quality_noninferior": bool(
+            quality_ci_low > -PRIMARY_QUALITY_NONINFERIORITY_MARGIN
+        ),
+        "reward_improvement_detected": bool(reward_ci_low > 0.0),
+        "uncertainty": "paired_task_bootstrap_two_sided_95pct_ci",
+        **deltas,
+    }
+    out = pd.DataFrame([record])
+    out.to_csv(tables / "primary_analysis.csv", index=False)
+    print(f"Wrote {tables / 'primary_analysis.csv'}")
     return out
 
 

@@ -16,6 +16,13 @@ DEFAULT_METRICS: tuple[str, ...] = (
     "regret_to_oracle",
 )
 
+PAIRED_DELTA_METRICS: tuple[str, ...] = (
+    "pass_rate",
+    "avg_cost_norm",
+    "avg_reward",
+    "expensive_call_rate",
+)
+
 
 def paired_bootstrap_policy_metrics(
     df: pd.DataFrame,
@@ -76,3 +83,63 @@ def paired_bootstrap_policy_metrics(
         result[f"{metric}_ci_high"] = float(np.quantile(means, 1.0 - alpha))
     return result
 
+
+def paired_bootstrap_policy_deltas(
+    left: pd.DataFrame,
+    right: pd.DataFrame,
+    lam: float,
+    *,
+    n_resamples: int = 2000,
+    seed: int = 0,
+    confidence: float = 0.95,
+    metrics: Iterable[str] = PAIRED_DELTA_METRICS,
+) -> dict[str, float]:
+    """Estimate paired mean differences, ``left - right``, over shared tasks."""
+    if n_resamples <= 0:
+        raise ValueError(f"n_resamples must be positive, got {n_resamples}")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError(f"confidence must be in (0, 1), got {confidence}")
+    if left.empty or right.empty:
+        raise ValueError("cannot compare empty policy dataframes")
+
+    required = {"task_id", "score", "cost_norm", "action"}
+    for name, frame in (("left", left), ("right", right)):
+        missing = sorted(required - set(frame.columns))
+        if missing:
+            raise ValueError(f"{name} dataframe is missing columns: {missing}")
+        if frame["task_id"].duplicated().any():
+            raise ValueError(f"{name} dataframe contains duplicate task_id values")
+
+    left_ids = left["task_id"].tolist()
+    if set(left_ids) != set(right["task_id"]):
+        raise ValueError("policy dataframes must contain the same task_id values")
+    right_aligned = right.set_index("task_id").loc[left_ids].reset_index()
+
+    def per_task(frame: pd.DataFrame) -> dict[str, np.ndarray]:
+        score = frame["score"].to_numpy(dtype=float)
+        cost = frame["cost_norm"].to_numpy(dtype=float)
+        return {
+            "pass_rate": score,
+            "avg_cost_norm": cost,
+            "avg_reward": score - lam * cost,
+            "expensive_call_rate": frame["action"].to_numpy(dtype=float),
+        }
+
+    left_values = per_task(left)
+    right_values = per_task(right_aligned)
+    requested = tuple(metrics)
+    unknown = sorted(set(requested) - set(left_values))
+    if unknown:
+        raise ValueError(f"unknown metrics: {unknown}")
+
+    rng = np.random.default_rng(seed)
+    samples = rng.integers(0, len(left), size=(n_resamples, len(left)))
+    alpha = (1.0 - confidence) / 2.0
+    result: dict[str, float] = {"n_tasks": int(len(left))}
+    for metric in requested:
+        differences = left_values[metric] - right_values[metric]
+        means = differences[samples].mean(axis=1)
+        result[f"{metric}_delta"] = float(differences.mean())
+        result[f"{metric}_delta_ci_low"] = float(np.quantile(means, alpha))
+        result[f"{metric}_delta_ci_high"] = float(np.quantile(means, 1.0 - alpha))
+    return result

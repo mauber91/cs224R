@@ -8,7 +8,10 @@ import numpy as np
 import pandas as pd
 
 from routing.bandit_data import build_binary_logged_bandit
-from routing.bootstrap import paired_bootstrap_policy_metrics
+from routing.bootstrap import (
+    paired_bootstrap_policy_deltas,
+    paired_bootstrap_policy_metrics,
+)
 from routing.evaluation_protocol import stable_task_split
 from routing.mbpp import MBPPTask
 from routing.multiarm import evaluate_multiarm_actions, evaluate_multiarm_oracle
@@ -104,6 +107,49 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(result["pass_rate_ci_high"], 1.0)
         self.assertEqual(result["regret_to_oracle_ci_low"], 0.0)
         self.assertEqual(result["regret_to_oracle_ci_high"], 0.0)
+
+    def test_paired_deltas_align_tasks_and_recover_exact_difference(self) -> None:
+        left = pd.DataFrame(
+            {
+                "task_id": [1, 2],
+                "score": [1.0, 0.5],
+                "cost_norm": [0.2, 0.4],
+                "action": [0.0, 1.0],
+            }
+        )
+        right = pd.DataFrame(
+            {
+                "task_id": [2, 1],
+                "score": [0.25, 0.75],
+                "cost_norm": [0.5, 0.1],
+                "action": [1.0, 1.0],
+            }
+        )
+
+        result = paired_bootstrap_policy_deltas(
+            left,
+            right,
+            lam=0.5,
+            n_resamples=50,
+            seed=0,
+        )
+
+        self.assertEqual(result["n_tasks"], 2)
+        self.assertAlmostEqual(result["pass_rate_delta"], 0.25)
+        self.assertAlmostEqual(result["avg_cost_norm_delta"], 0.0)
+        self.assertAlmostEqual(result["avg_reward_delta"], 0.25)
+        self.assertAlmostEqual(result["expensive_call_rate_delta"], -0.5)
+
+    def test_paired_deltas_reject_mismatched_tasks(self) -> None:
+        left = pd.DataFrame(
+            {"task_id": [1], "score": [1.0], "cost_norm": [0.0], "action": [0]}
+        )
+        right = pd.DataFrame(
+            {"task_id": [2], "score": [1.0], "cost_norm": [0.0], "action": [0]}
+        )
+
+        with self.assertRaises(ValueError):
+            paired_bootstrap_policy_deltas(left, right, lam=0.0)
 
 
 class EvaluationProtocolTests(unittest.TestCase):
