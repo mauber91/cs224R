@@ -1,0 +1,16 @@
+benchmark,policy,split,pass_rate,norm_cost,reward_at_lambda_0p125,escalation_rate,regret_to_oracle,notes
+mbpp_sanitized,cheap_then_escalate,held_out_test,0.958,0.257,0.926,0.169,0.018,verifier rule; visible test fail -> escalate
+mbpp_sanitized,qwen_single_seed_mean,held_out_test,0.965,0.317,0.925,0.206,0.028,five seeds averaged
+mbpp_sanitized,qwen_5seed_ensemble_recal,held_out_test,0.965,0.305,0.927,0.218,0.025,mean P(API) + MBPP val recal
+evalplus_humaneval,cheap_then_escalate,full,0.915,0.192,0.891,0.146,,research log 030
+evalplus_humaneval,qwen_single_seed_mean,test_split,0.919,0.258,0.886,0.249,0.025,
+evalplus_humaneval,qwen_5seed_ensemble_mbpp_threshold,test_split,0.893,0.274,0.858,0.224,0.051,
+evalplus_humaneval,qwen_5seed_ensemble_recal,test_split,0.919,0.139,0.901,0.140,0.010,beats cheap-then-escalate on reward+cost
+evalplus_mbpp,cheap_then_escalate,full,0.825,0.229,0.797,0.177,,research log 030
+evalplus_mbpp,qwen_single_seed_mean,test_split,0.817,0.211,0.790,0.159,0.046,
+evalplus_mbpp,qwen_5seed_ensemble_mbpp_threshold,test_split,0.825,0.229,0.797,0.177,0.047,
+evalplus_mbpp,qwen_5seed_ensemble_recal,test_split,0.817,0.199,0.792,0.147,0.050,
+evalplus_combined,cheap_then_escalate,full,0.852,0.218,0.825,0.168,,derived @ lambda=0.125
+evalplus_combined,qwen_single_seed_mean,test_split,0.848,0.177,0.826,0.142,0.038,
+evalplus_combined,qwen_5seed_ensemble_mbpp_threshold,test_split,0.852,0.218,0.825,0.168,0.038,
+evalplus_combined,qwen_5seed_ensemble_recal,test_split,0.845,0.190,0.821,0.155,0.043,

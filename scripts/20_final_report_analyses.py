@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from routing.bootstrap import paired_bootstrap_policy_metrics
+from routing.evaluation_protocol import stable_task_split
 from routing.metrics import evaluate_policy
 from routing.policies import apply_cheap_then_escalate
 from routing.router_calibration import calibrate_threshold, evaluate_rows
@@ -274,10 +275,6 @@ def build_router_examples(rows: list[dict], lam: float) -> list[dict]:
     return examples
 
 
-def stable_split(task_id: str, seed: int = 0) -> str:
-    return "validation" if (hash((task_id, seed)) % 2) == 0 else "test"
-
-
 def run_qwen_recalibration(tables: Path) -> pd.DataFrame:
     lam = 0.125
     rows_by_dataset = load_evalplus_rows()
@@ -299,7 +296,7 @@ def run_qwen_recalibration(tables: Path) -> pd.DataFrame:
             prob_by_task = {row["task_id"]: float(row["escalate_probability"]) for row in predictions}
             for example in examples:
                 example["escalate_probability"] = prob_by_task[example["task_id"]]
-                example["split"] = stable_split(example["task_id"])
+                example["split"] = stable_task_split(example["task_id"])
 
             val_rows = [row for row in examples if row["split"] == "validation"]
             test_rows = [row for row in examples if row["split"] == "test"]
@@ -307,7 +304,7 @@ def run_qwen_recalibration(tables: Path) -> pd.DataFrame:
             test_prob = np.array([row["escalate_probability"] for row in test_rows], dtype=float)
 
             mbpp_threshold = load_mbpp_threshold(seed)
-            mbpp_metrics, _ = evaluate_rows(examples, np.array([row["escalate_probability"] for row in examples]), mbpp_threshold)
+            mbpp_metrics, _ = evaluate_rows(test_rows, test_prob, mbpp_threshold)
             recal_threshold, _ = calibrate_threshold(val_rows, val_prob)
             recal_metrics, _ = evaluate_rows(test_rows, test_prob, recal_threshold)
 

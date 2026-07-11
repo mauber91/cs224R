@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from evalplus.data import get_human_eval_plus, get_mbpp_plus
 
+from routing.evaluation_protocol import stable_task_split
 from routing.qwen_ensemble import (
     evaluate_mbpp_router,
     evaluate_seed_ensemble,
@@ -195,7 +196,7 @@ def build_evalplus_examples(evalplus_dir: Path, dataset: str, lam: float) -> lis
         examples.append(
             {
                 "task_id": task_id,
-                "split": stable_split(task_id),
+                "split": stable_task_split(task_id),
                 "lambda": lam,
                 "text": "\n".join(
                     [
@@ -219,10 +220,6 @@ def build_evalplus_examples(evalplus_dir: Path, dataset: str, lam: float) -> lis
             }
         )
     return examples
-
-
-def stable_split(task_id: str, seed: int = 0) -> str:
-    return "validation" if (hash((task_id, seed)) % 2) == 0 else "test"
 
 
 def mean_metrics(records: list[dict]) -> dict[str, float]:

@@ -4,11 +4,13 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{hyperref}
+\hypersetup{hidelinks}
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage{enumitem}
 \usepackage{natbib}
+\usepackage[section]{placeins}
 
 \title{A Contextual Bandit for Cheap-vs-Expensive Code Generation}
 
@@ -45,7 +47,7 @@ All generation models are frozen; only the router is trained.
 \textbf{Experiments and main findings.}
 On 427 MBPP-sanitized tasks with a leakage-safe visible/hidden test split, a simple deterministic cheap-then-escalate policy reaches \textbf{0.958} hidden pass rate at \textbf{0.257} normalized API cost while escalating on only 16.9\% of tasks---nearly matching the hindsight oracle and dominating every prompt-only learned router.
 The Qwen3.5-0.8B LoRA router is viable (best cost-quality point 0.961 pass rate at 0.224 cost) but seed-sensitive and does not reliably beat the simple verifier rule.
-On held-out EvalPlus benchmarks with Claude Sonnet~4.6 as the strong model, cheap-then-escalate matches Sonnet-level plus-test quality at \textbf{19--23\%} of normalized API spend (HumanEval+: 0.915 at 0.192 cost; MBPP+: 0.825 at 0.229), and an MBPP-trained Qwen3.5-0.8B LoRA router transfers only after cross-benchmark threshold recalibration (combined score 0.833$\to$0.889).
+On held-out EvalPlus benchmarks with Claude Sonnet~4.6 as the strong model, cheap-then-escalate matches Sonnet-level plus-test quality at \textbf{19--23\%} of normalized API spend (HumanEval+: 0.915 at 0.192 cost; MBPP+: 0.825 at 0.229), and an MBPP-trained Qwen3.5-0.8B LoRA router transfers only after cross-benchmark threshold recalibration (combined score 0.853$\to$0.871).
 Direct REINFORCE either collapses to always-cheap at high $\lambda$ or fails to improve on supervised routing, a useful negative result in this sparse-reward offline setting.
 
 \textbf{Accomplishments and insights.}
@@ -192,7 +194,7 @@ Token and dollar costs were logged per model (Table~\ref{tab:tokens}); API subto
 Table~\ref{tab:tokens} also reports per-model quality: cost rank does not match quality rank (e.g., GPT-5.3 Codex is cheaper than Qwen~3.7 Max but scores slightly lower), which motivates a router that conditions on more than price.
 For the headline binary study we pair the strongest local model (Qwen2.5-Coder-7B) as the cheap model with the strongest-quality API model (Qwen~3.7 Max) as the expensive model.
 
-\begin{table}[t]
+\begin{table}[!htbp]
   \centering
   \footnotesize
   \caption{Per-model quality, token usage, and OpenRouter pricing for the six-model MBPP collection (427 tasks each, $T{=}0$, $n{=}1$). All-pass is the fraction of tasks passing every hidden assertion; mean score is the average fraction of assertions passed. \textbf{Bold} rows are the two models selected for the headline binary routing study (cheap: Qwen2.5-Coder-7B; expensive: Qwen~3.7 Max).}
@@ -224,7 +226,7 @@ Across 427 tasks, 343 tasks tie on mean test score; the expensive model strictly
 The hindsight oracle at $\lambda=0.5$ reaches 0.94 mean score with 12.9\% escalation, dominating all prompt-only baselines (Table~\ref{tab:oracle-balance}).
 Cheap-then-escalate (after visible/hidden rescoring) achieves 0.958 hidden pass rate at 0.257 normalized cost (16.9\% escalation; bootstrap 95\% CI for pass rate [0.940, 0.975]), nearly matching the oracle.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \begin{minipage}[c]{0.48\linewidth}
     \centering
@@ -238,7 +240,7 @@ Cheap-then-escalate (after visible/hidden rescoring) achieves 0.958 hidden pass 
   \label{fig:milestone-pareto}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htbp]
   \centering
   \footnotesize
   \caption{Hindsight oracle routing balance across $\lambda$ (MBPP-sanitized, 7B vs.\ Qwen 3.7 Max).}
@@ -262,7 +264,7 @@ At $\lambda=0.125$, the best cost-quality point (seed~3) reaches 0.961 pass rate
 ModernBERT verifier-aware routing is viable at similar quality but also sensitive to calibration threshold.
 The Qwen3.5-0.8B LoRA router does not uniformly dominate the deterministic verifier rule; it trades slightly lower cost for comparable quality at some operating points.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.72\linewidth]{figures/mbpp_simplified_frontier.pdf}
   \caption{MBPP-sanitized simplified frontier: cheap-then-escalate vs.\ Qwen3.5-0.8B LoRA router (five seeds) and reference baselines.}
@@ -273,7 +275,7 @@ Figure~\ref{fig:qwen-pareto} shows the full multi-$\lambda$ Qwen3.5-0.8B LoRA ro
 A sharp operating-point transition appears between $\lambda=0.10$ and $\lambda=0.20$: calibrated escalation drops from ${\sim}$82\% to ${\sim}$3.5\% of tasks.
 This is a property of threshold calibration on the cost grid, not a training failure.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.95\linewidth]{figures/qwen_router_pareto.png}
   \caption{Full Qwen3.5-0.8B LoRA router frontier across $\lambda$ and five seeds (MBPP held-out test).}
@@ -285,14 +287,14 @@ This is a property of threshold calibration on the cost grid, not a training fai
 Figure~\ref{fig:evalplus} and Table~\ref{tab:evalplus} show held-out EvalPlus results at $\lambda=0$ with bootstrap 95\% CIs.
 Cheap-then-escalate matches always-Sonnet plus-test quality at 19--23\% of normalized API cost.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{figures/evalplus_sonnet46_generalization_pareto.pdf}
   \caption{EvalPlus generalization Pareto (HumanEval+ and MBPP+) with Sonnet~4.6 as strong model.}
   \label{fig:evalplus}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htbp]
   \centering
   \footnotesize
   \caption{EvalPlus held-out results at $\lambda=0$ with paired-bootstrap 95\% CIs on pass rate.}
@@ -317,14 +319,14 @@ Cheap-then-escalate matches always-Sonnet plus-test quality at 19--23\% of norma
 \subsubsection{Cross-benchmark transfer and recalibration}
 
 We evaluate MBPP-trained Qwen3.5-0.8B LoRA routers on EvalPlus without recalibration at $\lambda=0.125$.
-Seed~0 transfers well (combined score 0.851, cost 0.237), but seed~3 under-escalates (combined score 0.760, 2.6\% escalation) because the MBPP validation threshold (0.531) is too conservative on EvalPlus.
+Seed~0 transfers well (combined score 0.868, cost 0.212), but seed~3 under-escalates (combined score 0.788, 3.1\% escalation) because the MBPP validation threshold (0.531) is too conservative on EvalPlus.
 
 Recalibrating the escalation threshold on a 50/50 EvalPlus validation split fixes this failure mode.
-Across five seeds, mean combined score improves from 0.833 to 0.889 and mean reward from 0.800 to 0.861 (Table~\ref{tab:recal}).
-For seed~3 specifically, combined score rises from 0.760 to 0.891.
+Across five seeds, mean combined score improves from 0.853 to 0.871 and mean reward from 0.822 to 0.846 (Table~\ref{tab:recal}).
+For seed~3 specifically, combined score rises from 0.788 to 0.872.
 Recalibrated Qwen3.5-0.8B LoRA routers still do not beat cheap-then-escalate on reward, confirming that the simple verifier rule remains the practical default.
 
-\begin{table}[t]
+\begin{table}[!htbp]
   \centering
   \footnotesize
   \caption{Qwen3.5-0.8B LoRA router cross-benchmark transfer ($\lambda=0.125$, five-seed mean). MBPP threshold vs.\ EvalPlus-recalibrated threshold on held-out test split.}
@@ -334,9 +336,9 @@ Recalibrated Qwen3.5-0.8B LoRA routers still do not beat cheap-then-escalate on 
     Dataset & \multicolumn{2}{c}{MBPP threshold} & \multicolumn{2}{c}{Recalibrated} \\
     & Score & Reward & Score & Reward \\
     \midrule
-    HumanEval+ & 0.893 & 0.859 & 0.932 & 0.898 \\
-    MBPP+      & 0.806 & 0.774 & 0.866 & 0.840 \\
-    Combined   & 0.833 & 0.800 & 0.889 & 0.861 \\
+    HumanEval+ & 0.886 & 0.848 & 0.893 & 0.868 \\
+    MBPP+      & 0.837 & 0.809 & 0.855 & 0.833 \\
+    Combined   & 0.853 & 0.822 & 0.871 & 0.846 \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -349,7 +351,7 @@ Because cheap-then-escalate routes on the visible-test outcome alone, its escala
 The cost penalty does affect the reward objective: at $\lambda=0.5$ (right panel), average reward decreases and regret-to-oracle grows modestly as local cost increases (regret 0.051 at the zero-local-cost operating point, bootstrap CI [0.028, 0.079]), but the policy remains close to the oracle throughout.
 Routing conclusions are therefore robust to assigning local inference a modest nonzero cost.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.85\linewidth]{figures/local_cost_sensitivity.pdf}
   \caption{Sensitivity of cheap-then-escalate to nonzero local cost (fraction of mean API cost). Left: hidden pass rate is flat (routing is $\lambda$-invariant) while normalized cost scales linearly. Right: at $\lambda=0.5$, average reward declines and regret-to-oracle grows only modestly, so routing conclusions are robust to a small nonzero local cost.}
@@ -374,14 +376,14 @@ Warm-starting from the supervised Qwen3.5-0.8B LoRA router and applying variance
 Figure~\ref{fig:regret} shows regret-to-oracle rising sharply for always-expensive as $\lambda$ grows, while the oracle stays low across the grid.
 \textbf{Interpretation:} when both models' outcomes are logged, supervised oracle imitation is the appropriate default; naive policy gradients add instability without improving the frontier.
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
   \centering
   \includegraphics[width=0.55\linewidth]{figures/regret_vs_lambda.pdf}
   \caption{Regret-to-oracle vs.\ $\lambda$ on MBPP-sanitized (7B vs.\ Qwen 3.7 Max). Always-expensive accumulates regret as cost penalty increases.}
   \label{fig:regret}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[!htbp]
   \centering
   \footnotesize
   \caption{Supervised vs.\ REINFORCE Qwen3.5-0.8B LoRA router at $\lambda=0.125$ (five-seed mean on MBPP held-out test). Prompt-only REINFORCE is not in the pre-registered grid at this $\lambda$; it collapses to always-cheap at $\lambda\geq0.5$.}
@@ -399,8 +401,8 @@ Figure~\ref{fig:regret} shows regret-to-oracle rising sharply for always-expensi
 \subsubsection{Cross-benchmark calibration shift}
 
 The Qwen3.5-0.8B LoRA router's main failure mode under distribution shift is calibration, not representation.
-The same Qwen3.5-0.8B LoRA adapter that transfers well on seed~0 (combined score 0.851) under-escalates badly on seed~3 (0.760 score, 2.6\% escalation) because the MBPP-selected probability threshold (0.531) is far too conservative for the EvalPlus score distribution.
-Recalibrating the threshold on held-out validation tasks restores performance (seed~3: 0.760$\to$0.891), confirming that the router's escalation \emph{ordering} transfers but its operating point does not.
+The same Qwen3.5-0.8B LoRA adapter that transfers well on seed~0 (combined score 0.868) under-escalates badly on seed~3 (0.788 score, 3.1\% escalation) because the MBPP-selected probability threshold (0.531) is far too conservative for the EvalPlus score distribution.
+Recalibrating the threshold on held-out validation tasks restores performance (seed~3: 0.788$\to$0.872), confirming that the router's escalation \emph{ordering} transfers but its operating point does not.
 This is the key practical caveat for deploying Qwen3.5-0.8B LoRA routers across benchmarks.
 
 \section{Discussion}

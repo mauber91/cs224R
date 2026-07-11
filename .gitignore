@@ -42,5 +42,7 @@ final_report/*.out
 final_report/*.bbl
 final_report/*.blg
 final_report/*.synctex.gz
+final_report/*.fdb_latexmk
+final_report/*.fls
 
 poster/build/

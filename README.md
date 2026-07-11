@@ -29,7 +29,32 @@ from routing import load_mbpp_sanitized
 tasks = load_mbpp_sanitized(split="all")  # 427 tasks
 ```
 
-## Milestone pipeline
+## Reproduce and verify
+
+Run the unit tests from the locked development environment:
+
+```bash
+uv sync --group dev
+uv run pytest -q
+```
+
+The final paper and its derived analysis artifacts live in `final_report/`.
+Rebuild the final analysis from the cached local artifacts, then compile the paper:
+
+```bash
+uv run python scripts/20_final_report_analyses.py
+cd final_report
+pdflatex final.tex
+bibtex final
+pdflatex final.tex
+pdflatex final.tex
+```
+
+Raw generations and large result CSVs are intentionally gitignored. A full
+rerun therefore requires the corresponding `data/` and `results/` artifacts,
+or fresh model collection using the pipeline below.
+
+## Collection pipeline
 
 ```bash
 # List OpenRouter expensive presets from .env
@@ -60,7 +85,7 @@ uv run python scripts/03_supervised_router.py --lambda 0.5
 HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 \
   uv run python scripts/04_rescore_visible_hidden.py
 
-# 4. Report PDF
+# 4. Milestone report PDF
 cd report && pdflatex milestone.tex
 ```
 
@@ -79,7 +104,8 @@ uv run python scripts/summarize_tokens.py
 | `scripts/` | Collection, baselines, smoke tests |
 | `data/` | Generated datasets (gitignored CSV/JSONL) |
 | `results/` | Figures and metric tables |
-| `report/` | Milestone / final LaTeX |
+| `report/` | Milestone LaTeX |
+| `final_report/` | Final paper, figures, and report tables |
 
 ## Expanded final-project direction
 

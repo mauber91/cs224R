@@ -9,6 +9,7 @@ import pandas as pd
 
 from routing.bandit_data import build_binary_logged_bandit
 from routing.bootstrap import paired_bootstrap_policy_metrics
+from routing.evaluation_protocol import stable_task_split
 from routing.mbpp import MBPPTask
 from routing.multiarm import evaluate_multiarm_actions, evaluate_multiarm_oracle
 from routing.policies import apply_cheap_then_escalate
@@ -103,6 +104,24 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(result["pass_rate_ci_high"], 1.0)
         self.assertEqual(result["regret_to_oracle_ci_low"], 0.0)
         self.assertEqual(result["regret_to_oracle_ci_high"], 0.0)
+
+
+class EvaluationProtocolTests(unittest.TestCase):
+    def test_stable_task_split_has_locked_assignments(self) -> None:
+        expected = {
+            "HumanEval/0": "test",
+            "HumanEval/1": "validation",
+            "Mbpp/0": "test",
+            "Mbpp/1": "validation",
+        }
+
+        actual = {task_id: stable_task_split(task_id) for task_id in expected}
+
+        self.assertEqual(actual, expected)
+
+    def test_stable_task_split_validates_fraction(self) -> None:
+        with self.assertRaises(ValueError):
+            stable_task_split("task", validation_fraction=1.0)
 
 
 class MultiArmTests(unittest.TestCase):
