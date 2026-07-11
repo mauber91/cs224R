@@ -31,6 +31,39 @@ The first implemented v2 component lives in
 held-out-safe verifier budgets and reproducible false-positive,
 false-negative, and missing-feedback ablations without new model calls.
 
+Rescore a bounded, two-local-model sample from the existing generation cache:
+
+```bash
+HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 \
+  uv run python scripts/23_rescore_research_v2.py \
+  --limit-tasks 50 \
+  --model Qwen/Qwen2.5-Coder-7B-Instruct \
+  --model Qwen/Qwen3.5-9B
+```
+
+This is an infrastructure smoke, not a paper result. It uses one cached
+generation per task and MBPP's small assertion set. The v2 scorer holds one
+deterministically selected evaluation assertion fixed across every verifier
+condition, preventing verifier coverage from changing the outcome measure.
+
+Fresh v2 generations use a full SHA-256 cache identity over benchmark and
+model revisions, task, prompt, generation configuration, replicate, and seed.
+The collection command is intentionally freeze-gated and bounded to at most 50
+MBPP infrastructure-smoke tasks:
+
+```bash
+# Refuses to contact a model while the manifest is still a draft.
+uv run python scripts/24_collect_research_v2_smoke.py --limit-tasks 30 --resume
+
+# After freeze, explicitly opt into the strong cloud arm and its spend.
+uv run python scripts/24_collect_research_v2_smoke.py \
+  --limit-tasks 30 --arm cheap --arm strong --allow-cloud-spend --resume
+```
+
+The collector passes the frozen temperature, `top_p`, output-token limit, and
+seed to both local and OpenAI-compatible cloud endpoints. These outputs remain
+marked as discarded infrastructure smoke data and cannot enter paper analyses.
+
 ## Environment (uv)
 
 ```bash

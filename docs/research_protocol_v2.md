@@ -119,7 +119,10 @@ model.
 
 Test allocation is deterministic by hashed `(selection_seed, task_id,
 test_identity)`, not test-list order. Every condition reserves at least one
-held-out test.
+held-out test. The evaluation reserve is selected once per task and held fixed
+across all verifier conditions; tests not exposed under a lower-coverage
+condition are unused verifier candidates, not additional evaluation tests.
+This prevents the outcome measure from changing as verifier coverage changes.
 
 The planned conditions are:
 
@@ -212,7 +215,11 @@ All excluded task identifiers and reasons will be published.
 ## 12. Reproducibility and safety
 
 Every generation cache key includes benchmark revision, task id, model
-revision, prompt hash, generation configuration hash, and replicate.
+revision, prompt hash, generation configuration hash, replicate, and seed.
+The generation configuration hash covers temperature, top-p, maximum output
+tokens, system prompt, and stop sequences. The replicate seed is also stored
+directly and passed to the provider. A cache hit is valid only on the complete
+immutable identity; legacy cache keys are not accepted by v2 collection.
 
 The release must include:
 
@@ -264,6 +271,8 @@ cannot be presented as prospectively specified.
 | Date | Status | Change | Reason |
 |---|---|---|---|
 | 2026-07-11 | Draft | Created v2 protocol and manifest | Start prospective extension |
+| 2026-07-11 | Draft | Fixed a common per-task evaluation reserve across verifier conditions | Remove outcome-set confounding from the coverage ablation |
+| 2026-07-11 | Draft | Added immutable generation identities and provider-facing seed/top-p controls | Prevent incompatible generations from sharing a cache entry |
 
 ## 16. Unresolved decisions before freeze
 

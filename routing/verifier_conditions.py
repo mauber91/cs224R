@@ -78,6 +78,41 @@ class BinaryVerifierObservation:
     ]
 
 
+def reserve_evaluation_tests(
+    tests: list[str] | tuple[str, ...],
+    *,
+    task_id: object,
+    selection_seed: int,
+    reserve_count: int = 1,
+) -> VerifierTestAllocation:
+    """Create one fixed evaluation reserve shared by all verifier conditions.
+
+    The returned ``visible_tests`` are verifier candidates and
+    ``hidden_tests`` are the fixed evaluation tests. Using the same seed as the
+    verifier conditions guarantees that no condition can expose a reserved
+    test, including the maximum-visibility condition.
+    """
+    tests = tuple(str(test) for test in tests)
+    if reserve_count < 1:
+        raise ValueError("reserve_count must be at least 1")
+    if len(tests) <= reserve_count:
+        raise ValueError(
+            f"task {task_id!r} has {len(tests)} tests; reserving "
+            f"{reserve_count} leaves no verifier candidates"
+        )
+    ranked = _rank_test_indices(tests, task_id=task_id, selection_seed=selection_seed)
+    hidden_set = set(ranked[-reserve_count:])
+    visible_indices = tuple(i for i in range(len(tests)) if i not in hidden_set)
+    hidden_indices = tuple(i for i in range(len(tests)) if i in hidden_set)
+    return VerifierTestAllocation(
+        condition="fixed_evaluation_reserve",
+        visible_tests=tuple(tests[i] for i in visible_indices),
+        hidden_tests=tuple(tests[i] for i in hidden_indices),
+        visible_indices=visible_indices,
+        hidden_indices=hidden_indices,
+    )
+
+
 def allocate_verifier_tests(
     tests: list[str] | tuple[str, ...],
     *,
@@ -102,17 +137,10 @@ def allocate_verifier_tests(
             f"reserving {condition.min_hidden_tests} hidden"
         )
 
-    ranked = sorted(
-        range(len(tests)),
-        key=lambda index: (
-            _digest(
-                "test-allocation",
-                condition.selection_seed,
-                task_id,
-                tests[index],
-            ),
-            index,
-        ),
+    ranked = _rank_test_indices(
+        tests,
+        task_id=task_id,
+        selection_seed=condition.selection_seed,
     )
     visible_set = set(ranked[:requested])
     visible_indices = tuple(i for i in range(len(tests)) if i in visible_set)
@@ -161,6 +189,21 @@ def _requested_visible_count(total: int, condition: VerifierCondition) -> int:
         assert condition.visible_fraction is not None
         return max(1, math.ceil(total * condition.visible_fraction))
     return total - condition.min_hidden_tests
+
+
+def _rank_test_indices(
+    tests: tuple[str, ...],
+    *,
+    task_id: object,
+    selection_seed: int,
+) -> list[int]:
+    return sorted(
+        range(len(tests)),
+        key=lambda index: (
+            _digest("test-allocation", selection_seed, task_id, tests[index]),
+            index,
+        ),
+    )
 
 
 def _uniform(

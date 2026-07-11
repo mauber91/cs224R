@@ -36,6 +36,14 @@
       "snapshot": "existing_cached_artifacts",
       "task_filter": "HumanEval+ and MBPP+",
       "minimum_tasks": 542
+    },
+    {
+      "id": "mbpp_infrastructure_smoke",
+      "role": "infrastructure_smoke_discarded",
+      "snapshot": "TBD_BEFORE_FREEZE_MBPP_DATASET_REVISION",
+      "task_filter": "sanitized; fixed predeclared task sample; excluded from paper analyses",
+      "minimum_tasks": 30,
+      "maximum_tasks": 50
     }
   ],
   "model_pairs": [
@@ -64,7 +72,8 @@
       "model_revision",
       "prompt_hash",
       "generation_config_hash",
-      "replicate"
+      "replicate",
+      "seed"
     ]
   },
   "verifier_conditions": [

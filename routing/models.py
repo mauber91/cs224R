@@ -109,7 +109,9 @@ class OpenAICompatibleModelClient:
         prompt: str,
         *,
         temperature: float = 0.0,
+        top_p: float = 1.0,
         max_tokens: int = CHEAP_MAX_TOKENS,
+        seed: int | None = None,
         system: str | None = None,
         stop: list[str] | None = CODE_STOP_SEQUENCES,
         extra_body: dict | None = None,
@@ -123,8 +125,11 @@ class OpenAICompatibleModelClient:
                 {"role": "user", "content": prompt},
             ],
             "temperature": temperature,
+            "top_p": top_p,
             "max_tokens": max_tokens,
         }
+        if seed is not None:
+            kwargs["seed"] = seed
         if stop:
             kwargs["stop"] = stop
         if extra_body:

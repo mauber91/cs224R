@@ -23,6 +23,7 @@ from routing.research_manifest import (
     validate_research_manifest,
     verifier_conditions_from_manifest,
 )
+from routing.research_v2_eval import rescore_cached_generations
 from routing.semantic_router import predictions_to_eval_df
 from routing.supervised import choose_reward_threshold
 from routing.visible_eval import split_visible_hidden_tests
@@ -30,6 +31,7 @@ from routing.verifier_conditions import (
     VerifierCondition,
     allocate_verifier_tests,
     observe_binary_verifier,
+    reserve_evaluation_tests,
 )
 
 
@@ -180,6 +182,28 @@ class EvaluationProtocolTests(unittest.TestCase):
 
 
 class VerifierConditionTests(unittest.TestCase):
+    def test_fixed_evaluation_reserve_is_never_exposed_by_maximum(self) -> None:
+        tests = [f"assert candidate({i})" for i in range(6)]
+        reserve = reserve_evaluation_tests(
+            tests,
+            task_id="task-1",
+            selection_seed=17,
+            reserve_count=2,
+        )
+        maximum = allocate_verifier_tests(
+            tests,
+            task_id="task-1",
+            condition=VerifierCondition(
+                name="maximum",
+                allocation="maximum",
+                min_hidden_tests=2,
+                selection_seed=17,
+            ),
+        )
+
+        self.assertEqual(reserve.hidden_indices, maximum.hidden_indices)
+        self.assertFalse(set(reserve.hidden_indices) & set(maximum.visible_indices))
+
     def test_fractional_allocation_is_deterministic_and_reserves_hidden(self) -> None:
         condition = VerifierCondition(
             name="half",
@@ -267,7 +291,22 @@ class VerifierConditionTests(unittest.TestCase):
             },
             "benchmarks": [{"revision": "TBD_BEFORE_FREEZE"}],
             "model_pairs": [],
-            "generation": {"replicates_per_task": 3},
+            "generation": {
+                "replicates_per_task": 3,
+                "seeds": [0, 1, 2],
+                "temperature": 0.2,
+                "top_p": 0.95,
+                "max_output_tokens": 2048,
+                "cache_key_fields": [
+                    "benchmark_revision",
+                    "task_id",
+                    "model_revision",
+                    "prompt_hash",
+                    "generation_config_hash",
+                    "replicate",
+                    "seed",
+                ],
+            },
             "verifier_conditions": [
                 {"name": "none", "allocation": "none", "min_hidden_tests": 1}
             ],
@@ -296,6 +335,88 @@ class VerifierConditionTests(unittest.TestCase):
         conditions = verifier_conditions_from_manifest(manifest)
 
         self.assertEqual(conditions[0].name, "one")
+
+
+class ResearchV2RescoringTests(unittest.TestCase):
+    def test_all_conditions_share_one_evaluation_reserve(self) -> None:
+        task = MBPPTask(
+            task_id=9,
+            prompt="increment",
+            code="def candidate(x): return x + 1",
+            test_list=[
+                "assert candidate(0) == 1",
+                "assert candidate(1) == 2",
+                "assert candidate(4) == 5",
+                "assert candidate(-2) == -1",
+            ],
+            test_imports=[],
+            source_file="",
+            split="test",
+        )
+        conditions = [
+            VerifierCondition(
+                name="prompt", allocation="none", selection_seed=31
+            ),
+            VerifierCondition(
+                name="syntax",
+                allocation="none",
+                syntax_check=True,
+                selection_seed=31,
+            ),
+            VerifierCondition(
+                name="one",
+                allocation="fixed",
+                visible_count=1,
+                selection_seed=31,
+            ),
+            VerifierCondition(
+                name="maximum", allocation="maximum", selection_seed=31
+            ),
+        ]
+
+        output = rescore_cached_generations(
+            [
+                {
+                    "cache_key": "demo",
+                    "task_id": 9,
+                    "model_id": "local/test",
+                    "seed": 0,
+                    "code": "def candidate(x): return x + 1",
+                }
+            ],
+            [task],
+            conditions,
+            timeout_s=2.0,
+        )
+
+        self.assertEqual(len(output), 4)
+        self.assertEqual(output["evaluation_indices"].nunique(), 1)
+        self.assertTrue(output["evaluation_passed"].all())
+        prompt = output.loc[output["condition"] == "prompt"].iloc[0]
+        syntax = output.loc[output["condition"] == "syntax"].iloc[0]
+        self.assertTrue(pd.isna(prompt["verifier_observed_passed"]))
+        self.assertTrue(bool(syntax["verifier_observed_passed"]))
+
+    def test_rejects_conditions_with_incompatible_reserves(self) -> None:
+        task = MBPPTask(
+            task_id=1,
+            prompt="demo",
+            code="pass",
+            test_list=["assert True", "assert True"],
+            test_imports=[],
+            source_file="",
+            split="test",
+        )
+
+        with self.assertRaises(ValueError):
+            rescore_cached_generations(
+                [],
+                [task],
+                [
+                    VerifierCondition(name="a", allocation="none", selection_seed=1),
+                    VerifierCondition(name="b", allocation="none", selection_seed=2),
+                ],
+            )
 
 
 class MultiArmTests(unittest.TestCase):

@@ -76,8 +76,45 @@ def validate_research_manifest(
     if primary.get("quality_noninferiority_margin", 0) <= 0:
         errors.append("quality_noninferiority_margin must be positive")
 
-    if manifest["generation"].get("replicates_per_task", 0) < 3:
+    generation = manifest["generation"]
+    replicates = generation.get("replicates_per_task", 0)
+    if replicates < 3:
         errors.append("generation requires at least 3 replicates per task")
+    seeds = generation.get("seeds")
+    if (
+        not isinstance(seeds, list)
+        or len(seeds) != replicates
+        or not all(isinstance(seed, int) and seed >= 0 for seed in seeds)
+    ):
+        errors.append("generation seeds must match replicates_per_task")
+    elif len(seeds) != len(set(seeds)):
+        errors.append("generation seeds must be unique")
+    top_p = generation.get("top_p")
+    if not isinstance(top_p, (int, float)) or not 0.0 < top_p <= 1.0:
+        errors.append("generation top_p must be in (0, 1]")
+    temperature = generation.get("temperature")
+    if not isinstance(temperature, (int, float)) or not 0.0 <= temperature <= 2.0:
+        errors.append("generation temperature must be in [0, 2]")
+    max_tokens = generation.get("max_output_tokens")
+    if not isinstance(max_tokens, int) or max_tokens < 1:
+        errors.append("generation max_output_tokens must be positive")
+    required_cache_fields = {
+        "benchmark_revision",
+        "task_id",
+        "model_revision",
+        "prompt_hash",
+        "generation_config_hash",
+        "replicate",
+        "seed",
+    }
+    cache_fields = generation.get("cache_key_fields")
+    if not isinstance(cache_fields, list) or not required_cache_fields.issubset(
+        cache_fields
+    ):
+        errors.append(
+            "generation cache_key_fields must include "
+            f"{sorted(required_cache_fields)}"
+        )
     names: list[str] = []
     for index, row in enumerate(manifest["verifier_conditions"]):
         try:
