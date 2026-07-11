@@ -1,0 +1,167 @@
+{
+  "protocol_version": "2.0-draft.1",
+  "status": "draft",
+  "research_question": "How do verifier coverage and verifier reliability determine the cost-quality frontier of code-model cascades, and when does learned routing add value beyond a deterministic verifier rule?",
+  "primary_analysis": {
+    "benchmark": "livecodebench_primary",
+    "model_pair": "primary_pair",
+    "policy_comparison": [
+      "learned_verifier_router",
+      "cheap_then_escalate"
+    ],
+    "primary_endpoint": "paired_reward_delta",
+    "lambda": 0.125,
+    "quality_noninferiority_margin": 0.03,
+    "confidence": 0.95,
+    "bootstrap_resamples": 5000
+  },
+  "benchmarks": [
+    {
+      "id": "livecodebench_primary",
+      "role": "primary",
+      "snapshot": "TBD_BEFORE_FREEZE_LIVECODEBENCH_SNAPSHOT",
+      "task_filter": "TBD_BEFORE_FREEZE_TASK_FILTER",
+      "minimum_tasks": 400
+    },
+    {
+      "id": "bigcodebench_replication",
+      "role": "replication",
+      "snapshot": "TBD_BEFORE_FREEZE_BIGCODEBENCH_REVISION",
+      "task_filter": "TBD_BEFORE_FREEZE_TASK_FILTER",
+      "minimum_tasks": 300
+    },
+    {
+      "id": "evalplus_continuity",
+      "role": "continuity_only",
+      "snapshot": "existing_cached_artifacts",
+      "task_filter": "HumanEval+ and MBPP+",
+      "minimum_tasks": 542
+    }
+  ],
+  "model_pairs": [
+    {
+      "id": "primary_pair",
+      "role": "primary",
+      "cheap_model": "TBD_BEFORE_FREEZE_CHEAP_MODEL_REVISION",
+      "strong_model": "TBD_BEFORE_FREEZE_STRONG_MODEL_REVISION"
+    },
+    {
+      "id": "replication_pair",
+      "role": "replication",
+      "cheap_model": "TBD_BEFORE_FREEZE_DIFFERENT_CHEAP_FAMILY",
+      "strong_model": "TBD_BEFORE_FREEZE_DIFFERENT_STRONG_PROVIDER"
+    }
+  ],
+  "generation": {
+    "replicates_per_task": 3,
+    "seeds": [0, 1, 2],
+    "temperature": 0.2,
+    "top_p": 0.95,
+    "max_output_tokens": 2048,
+    "cache_key_fields": [
+      "benchmark_revision",
+      "task_id",
+      "model_revision",
+      "prompt_hash",
+      "generation_config_hash",
+      "replicate"
+    ]
+  },
+  "verifier_conditions": [
+    {
+      "name": "prompt_only",
+      "allocation": "none",
+      "syntax_check": false,
+      "min_hidden_tests": 1,
+      "selection_seed": 224
+    },
+    {
+      "name": "syntax_only",
+      "allocation": "none",
+      "syntax_check": true,
+      "min_hidden_tests": 1,
+      "selection_seed": 224
+    },
+    {
+      "name": "one_visible_test",
+      "allocation": "fixed",
+      "visible_count": 1,
+      "min_hidden_tests": 1,
+      "selection_seed": 224
+    },
+    {
+      "name": "visible_25pct",
+      "allocation": "fraction",
+      "visible_fraction": 0.25,
+      "min_hidden_tests": 1,
+      "selection_seed": 224
+    },
+    {
+      "name": "visible_50pct",
+      "allocation": "fraction",
+      "visible_fraction": 0.5,
+      "min_hidden_tests": 1,
+      "selection_seed": 224
+    },
+    {
+      "name": "maximum_visible",
+      "allocation": "maximum",
+      "min_hidden_tests": 1,
+      "selection_seed": 224
+    },
+    {
+      "name": "one_visible_10pct_false_positive",
+      "allocation": "fixed",
+      "visible_count": 1,
+      "min_hidden_tests": 1,
+      "selection_seed": 224,
+      "false_positive_rate": 0.1
+    },
+    {
+      "name": "one_visible_10pct_false_negative",
+      "allocation": "fixed",
+      "visible_count": 1,
+      "min_hidden_tests": 1,
+      "selection_seed": 224,
+      "false_negative_rate": 0.1
+    },
+    {
+      "name": "one_visible_10pct_missing",
+      "allocation": "fixed",
+      "visible_count": 1,
+      "min_hidden_tests": 1,
+      "selection_seed": 224,
+      "missing_rate": 0.1
+    }
+  ],
+  "policies": [
+    "always_cheap",
+    "always_strong",
+    "prompt_length",
+    "token_confidence_cascade",
+    "cheap_then_escalate",
+    "learned_post_generation_quality",
+    "learned_verifier_router",
+    "modern_cascade_routing",
+    "hindsight_oracle"
+  ],
+  "statistics": {
+    "task_uncertainty": "paired task bootstrap",
+    "generation_uncertainty": "resample replicates within task",
+    "training_seed_uncertainty": "reported separately",
+    "secondary_analysis_policy": "label as secondary; no confirmatory claims",
+    "missing_verifier_policy": "predeclared per policy before freeze"
+  },
+  "exclusions": [
+    "task cannot reserve at least one hidden test",
+    "benchmark task or official evaluator is malformed before model generation",
+    "generation provider returns no completion after the frozen retry policy",
+    "execution exceeds the frozen resource limit"
+  ],
+  "decision_gates": [
+    "Do not collect new model outputs until status is frozen and no TBD_BEFORE_FREEZE values remain.",
+    "Do not change the primary endpoint, lambda, margin, benchmark, or model pair after collection begins.",
+    "Investigate verifier failure asymmetry before adding new router architectures.",
+    "Release task-level outcomes, manifests, checksums, and analysis code with the paper."
+  ]
+}

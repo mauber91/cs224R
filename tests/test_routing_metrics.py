@@ -19,9 +19,18 @@ from routing.policies import apply_cheap_then_escalate
 from routing.router_features import extract_prompt_features
 from routing.router_dataset import verifier_binary_example
 from routing.router_calibration import calibrate_threshold, evaluate_rows
+from routing.research_manifest import (
+    validate_research_manifest,
+    verifier_conditions_from_manifest,
+)
 from routing.semantic_router import predictions_to_eval_df
 from routing.supervised import choose_reward_threshold
 from routing.visible_eval import split_visible_hidden_tests
+from routing.verifier_conditions import (
+    VerifierCondition,
+    allocate_verifier_tests,
+    observe_binary_verifier,
+)
 
 
 class VisibleHiddenSplitTests(unittest.TestCase):
@@ -168,6 +177,125 @@ class EvaluationProtocolTests(unittest.TestCase):
     def test_stable_task_split_validates_fraction(self) -> None:
         with self.assertRaises(ValueError):
             stable_task_split("task", validation_fraction=1.0)
+
+
+class VerifierConditionTests(unittest.TestCase):
+    def test_fractional_allocation_is_deterministic_and_reserves_hidden(self) -> None:
+        condition = VerifierCondition(
+            name="half",
+            allocation="fraction",
+            visible_fraction=0.5,
+            min_hidden_tests=2,
+            selection_seed=7,
+        )
+        tests = [f"assert candidate({i})" for i in range(8)]
+
+        first = allocate_verifier_tests(tests, task_id="task-1", condition=condition)
+        second = allocate_verifier_tests(tests, task_id="task-1", condition=condition)
+
+        self.assertEqual(first, second)
+        self.assertEqual(len(first.visible_tests), 4)
+        self.assertEqual(len(first.hidden_tests), 4)
+        self.assertEqual(
+            set(first.visible_indices) | set(first.hidden_indices),
+            set(range(8)),
+        )
+
+    def test_maximum_allocation_keeps_hidden_reserve(self) -> None:
+        condition = VerifierCondition(
+            name="maximum",
+            allocation="maximum",
+            min_hidden_tests=2,
+        )
+
+        allocation = allocate_verifier_tests(
+            ["a", "b", "c", "d", "e"],
+            task_id=1,
+            condition=condition,
+        )
+
+        self.assertEqual(len(allocation.visible_tests), 3)
+        self.assertEqual(len(allocation.hidden_tests), 2)
+
+    def test_allocation_rejects_condition_that_consumes_hidden_tests(self) -> None:
+        condition = VerifierCondition(
+            name="too_many",
+            allocation="fixed",
+            visible_count=3,
+            min_hidden_tests=1,
+        )
+
+        with self.assertRaises(ValueError):
+            allocate_verifier_tests(["a", "b", "c"], task_id=1, condition=condition)
+
+    def test_binary_noise_is_deterministic(self) -> None:
+        condition = VerifierCondition(
+            name="always_false_negative",
+            allocation="none",
+            false_negative_rate=1.0,
+        )
+
+        first = observe_binary_verifier(
+            True,
+            task_id="task-1",
+            replicate=0,
+            condition=condition,
+        )
+        second = observe_binary_verifier(
+            True,
+            task_id="task-1",
+            replicate=0,
+            condition=condition,
+        )
+
+        self.assertEqual(first, second)
+        self.assertFalse(first.observed_passed)
+        self.assertEqual(first.corruption, "false_negative")
+
+    def test_draft_manifest_validates_but_is_not_collection_ready(self) -> None:
+        manifest = {
+            "protocol_version": "test",
+            "status": "draft",
+            "research_question": "question",
+            "primary_analysis": {
+                "benchmark": "primary",
+                "model_pair": "pair",
+                "policy_comparison": ["learned", "rule"],
+                "primary_endpoint": "reward",
+                "lambda": 0.125,
+                "quality_noninferiority_margin": 0.03,
+            },
+            "benchmarks": [{"revision": "TBD_BEFORE_FREEZE"}],
+            "model_pairs": [],
+            "generation": {"replicates_per_task": 3},
+            "verifier_conditions": [
+                {"name": "none", "allocation": "none", "min_hidden_tests": 1}
+            ],
+            "policies": [],
+            "statistics": {},
+            "exclusions": [],
+            "decision_gates": [],
+        }
+
+        self.assertEqual(validate_research_manifest(manifest), [])
+        frozen_errors = validate_research_manifest(manifest, require_frozen=True)
+        self.assertTrue(any("must be frozen" in error for error in frozen_errors))
+
+    def test_manifest_conditions_construct(self) -> None:
+        manifest = {
+            "verifier_conditions": [
+                {
+                    "name": "one",
+                    "allocation": "fixed",
+                    "visible_count": 1,
+                    "min_hidden_tests": 1,
+                }
+            ]
+        }
+
+        conditions = verifier_conditions_from_manifest(manifest)
+
+        self.assertEqual(conditions[0].name, "one")
 
 
 class MultiArmTests(unittest.TestCase):

@@ -4,6 +4,33 @@ CS224R final project — Mauricio Berlanga.
 
 **Research log:** [`docs/research_log.md`](docs/research_log.md) — findings, hypotheses, fixes (update after each experiment).
 
+## Prospective publication study (v2)
+
+The stronger, publication-oriented study is specified in
+[`docs/research_protocol_v2.md`](docs/research_protocol_v2.md). Its
+machine-readable configuration is
+[`experiments/research_v2/manifest.json`](experiments/research_v2/manifest.json).
+The manifest is intentionally marked `draft`; definitive collection must not
+begin until every `TBD_BEFORE_FREEZE` value is resolved and the status is
+changed to `frozen`.
+
+Validate the draft and dry-run its deterministic verifier allocations:
+
+```bash
+uv run python scripts/22_validate_research_v2.py
+```
+
+Before any definitive collection, require the stronger frozen-manifest gate:
+
+```bash
+uv run python scripts/22_validate_research_v2.py --require-frozen
+```
+
+The first implemented v2 component lives in
+[`routing/verifier_conditions.py`](routing/verifier_conditions.py). It supports
+held-out-safe verifier budgets and reproducible false-positive,
+false-negative, and missing-feedback ablations without new model calls.
+
 ## Environment (uv)
 
 ```bash
