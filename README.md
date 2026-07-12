@@ -4,6 +4,11 @@ CS224R final project — Mauricio Berlanga.
 
 **Research log:** [`docs/research_log.md`](docs/research_log.md) — findings, hypotheses, fixes (update after each experiment).
 
+Research design documents:
+
+- [`docs/prompt_router_from_scratch_plan.md`](docs/prompt_router_from_scratch_plan.md): clean-slate plan for the original prompt-only local-versus-flagship router.
+- [`docs/hybrid_code_router_plan.md`](docs/hybrid_code_router_plan.md): two-stage prompt router plus verifier-aware escalation system.
+
 ## Prospective publication study (v2)
 
 The stronger, publication-oriented study is specified in
