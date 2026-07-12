@@ -1,0 +1,13 @@
+{
+  "dataset_id": "livecodebench/code_generation_lite",
+  "dataset_revision": "0fe84c3912ea0c4d4a78037083943e8f0c4dd505",
+  "eligible_tasks": 442,
+  "excluded_tasks": 1,
+  "ledger_sha256": "33313d53021c4e873c5d4812586d0e1a44199966e5ebf6a074215ee4b5d5eb76",
+  "official_evaluator_repository": "https://github.com/LiveCodeBench/LiveCodeBench",
+  "official_evaluator_revision": "28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24",
+  "raw_tasks": 443,
+  "release": "v4_v6",
+  "schema_smoke_limit": null,
+  "task_manifest_sha256": "a8658bf13a883ada30728d7c7df3dfd18db2fafbe1167332f2f70a6381634d00"
+}

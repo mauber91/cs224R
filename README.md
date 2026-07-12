@@ -64,6 +64,31 @@ The collector passes the frozen temperature, `top_p`, output-token limit, and
 seed to both local and OpenAI-compatible cloud endpoints. These outputs remain
 marked as discarded infrastructure smoke data and cannot enter paper analyses.
 
+Prepare the pinned LiveCodeBench primary task set before inference:
+
+```bash
+# Small schema/download-path smoke; these artifacts are not frozen.
+uv run python scripts/25_prepare_livecodebench.py --limit 3
+
+# Full 443-row eligibility ledger and release-safe task manifest.
+uv run python scripts/25_prepare_livecodebench.py
+```
+
+The adapter loads pinned official JSONL files without executing remote dataset
+code. Public tests become verifier candidates; private test contents stay in
+memory for evaluation while emitted task manifests contain only their stable
+SHA-256 identities.
+
+Adapter-to-evaluator parity uses a reviewed reference fixture only; the
+official evaluator is not a security sandbox:
+
+```bash
+git clone https://github.com/LiveCodeBench/LiveCodeBench /tmp/LiveCodeBench
+git -C /tmp/LiveCodeBench checkout 28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24
+uv run python scripts/26_verify_livecodebench_parity.py \
+  --official-repo /tmp/LiveCodeBench --execute-trusted-reference
+```
+
 ## Environment (uv)
 
 ```bash

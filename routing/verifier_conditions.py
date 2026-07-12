@@ -65,6 +65,17 @@ class VerifierTestAllocation:
 
 
 @dataclass(frozen=True)
+class VerifierCandidateAllocation:
+    """Visible and unused candidates when evaluation tests are externally held out."""
+
+    condition: str
+    visible_candidates: tuple[str, ...]
+    unused_candidates: tuple[str, ...]
+    visible_indices: tuple[int, ...]
+    unused_indices: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class BinaryVerifierObservation:
     """A possibly missing or corrupted binary verifier result."""
 
@@ -151,6 +162,54 @@ def allocate_verifier_tests(
         hidden_tests=tuple(tests[i] for i in hidden_indices),
         visible_indices=visible_indices,
         hidden_indices=hidden_indices,
+    )
+
+
+def allocate_verifier_candidates(
+    candidates: list[str] | tuple[str, ...],
+    *,
+    task_id: object,
+    condition: VerifierCondition,
+) -> VerifierCandidateAllocation:
+    """Allocate public verifier candidates when evaluation tests are separate.
+
+    Unlike ``allocate_verifier_tests``, maximum visibility may expose every
+    candidate because the benchmark adapter already provides a disjoint private
+    evaluation set.
+    """
+    condition.validate()
+    candidates = tuple(str(candidate) for candidate in candidates)
+    if not candidates and condition.allocation != "none":
+        raise ValueError(f"task {task_id!r} has no verifier candidates")
+    if condition.allocation == "none":
+        requested = 0
+    elif condition.allocation == "fixed":
+        assert condition.visible_count is not None
+        requested = condition.visible_count
+    elif condition.allocation == "fraction":
+        assert condition.visible_fraction is not None
+        requested = max(1, math.ceil(len(candidates) * condition.visible_fraction))
+    else:
+        requested = len(candidates)
+    if requested > len(candidates):
+        raise ValueError(
+            f"condition {condition.name!r} requests {requested} candidates for "
+            f"task {task_id!r}, which has {len(candidates)}"
+        )
+    ranked = _rank_test_indices(
+        candidates,
+        task_id=task_id,
+        selection_seed=condition.selection_seed,
+    )
+    visible_set = set(ranked[:requested])
+    visible_indices = tuple(i for i in range(len(candidates)) if i in visible_set)
+    unused_indices = tuple(i for i in range(len(candidates)) if i not in visible_set)
+    return VerifierCandidateAllocation(
+        condition=condition.name,
+        visible_candidates=tuple(candidates[i] for i in visible_indices),
+        unused_candidates=tuple(candidates[i] for i in unused_indices),
+        visible_indices=visible_indices,
+        unused_indices=unused_indices,
     )
 
 

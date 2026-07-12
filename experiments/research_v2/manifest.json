@@ -19,9 +19,14 @@
     {
       "id": "livecodebench_primary",
       "role": "primary",
-      "snapshot": "TBD_BEFORE_FREEZE_LIVECODEBENCH_SNAPSHOT",
-      "task_filter": "TBD_BEFORE_FREEZE_TASK_FILTER",
-      "minimum_tasks": 400
+      "snapshot": "livecodebench/code_generation_lite@0fe84c3912ea0c4d4a78037083943e8f0c4dd505:v4_v6:test",
+      "task_filter": "release additions v4 through v6; contest_date >= 2024-08-01; supported platform/difficulty; at least one public and one private test; one consistent test type; functional tasks require metadata.func_name",
+      "minimum_tasks": 400,
+      "expected_raw_tasks": 443,
+      "expected_eligible_tasks": 442,
+      "official_evaluator": "LiveCodeBench/LiveCodeBench@28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24",
+      "eligibility_ledger_sha256": "33313d53021c4e873c5d4812586d0e1a44199966e5ebf6a074215ee4b5d5eb76",
+      "task_manifest_sha256": "a8658bf13a883ada30728d7c7df3dfd18db2fafbe1167332f2f70a6381634d00"
     },
     {
       "id": "bigcodebench_replication",

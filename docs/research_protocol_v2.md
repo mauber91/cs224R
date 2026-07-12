@@ -70,7 +70,29 @@ reason recorded in the change log.
 ### 5.1 Primary benchmark
 
 A recent LiveCodeBench snapshot is preferred because temporal freshness helps
-address contamination and saturation concerns. Before freeze, record:
+address contamination and saturation concerns. The current draft pins the
+official `livecodebench/code_generation_lite` repository at commit
+`0fe84c3912ea0c4d4a78037083943e8f0c4dd505`, config `v4_v6`, split `test`.
+This config contains the 443 additions from releases v4 through v6 rather than
+the older cumulative tasks. The official evaluator is pinned at LiveCodeBench
+commit `28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24`.
+
+The adapter loads the three pinned JSONL release files directly instead of
+executing the dataset repository's Python loading script. Eligible tasks must
+have `contest_date >= 2024-08-01`, at least one public verifier candidate and
+one private evaluation test, use one consistent supported test type, and
+include `metadata.func_name` for functional tests. The date rule excludes one
+anomalous older task from the v4-v6 additions, leaving 442 eligible tasks.
+Public tests are never included in the primary evaluation endpoint; all
+private tests remain fixed across verifier conditions.
+
+Full preparation inspected 443 rows and retained 442. The eligibility ledger
+SHA-256 is `33313d53021c4e873c5d4812586d0e1a44199966e5ebf6a074215ee4b5d5eb76`;
+the release-safe task manifest SHA-256 is
+`a8658bf13a883ada30728d7c7df3dfd18db2fafbe1167332f2f70a6381634d00`.
+The task window is 2024-08-10 through 2025-04-06 after applying the cutoff.
+
+The frozen preparation artifacts will record:
 
 - exact dataset repository and immutable revision;
 - release/snapshot window;
@@ -273,6 +295,7 @@ cannot be presented as prospectively specified.
 | 2026-07-11 | Draft | Created v2 protocol and manifest | Start prospective extension |
 | 2026-07-11 | Draft | Fixed a common per-task evaluation reserve across verifier conditions | Remove outcome-set confounding from the coverage ablation |
 | 2026-07-11 | Draft | Added immutable generation identities and provider-facing seed/top-p controls | Prevent incompatible generations from sharing a cache entry |
+| 2026-07-11 | Draft | Pinned LiveCodeBench v4-v6 data and official evaluator; added a public/private adapter and eligibility ledger | Establish a fresh primary task set without verifier/evaluation leakage |
 
 ## 16. Unresolved decisions before freeze
 
