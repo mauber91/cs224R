@@ -357,6 +357,33 @@ Retain only as secondary evidence:
 - REINFORCE experiments;
 - the local 7B-versus-9B pairing unless a new pilot validates its ordering.
 
+### Implemented Stage 1 dataset contract
+
+The first clean-slate component is now available in
+`routing/model_outcomes.py`. It defines:
+
+- one validated outcome row per benchmark, task, model, and replicate;
+- immutable generation and prompt provenance;
+- pass-all and fractional-score targets;
+- token, dollar, normalized-cost, and latency targets;
+- deterministic task-grouped `train`, `calibration`, and `test` partitions;
+- replicate aggregation into soft task-model success targets;
+- split-level artifact counts and SHA-256 checksums;
+- explicit separation between `complete_v2` and `legacy_incomplete` rows.
+
+The existing cached MBPP smoke can validate the format without inference:
+
+```bash
+HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 \
+  uv run python scripts/27_export_model_outcomes.py
+```
+
+This writes replicate outcomes and aggregated targets under
+`data/model_outcomes/mbpp_cached_smoke/`. Those records have one replicate and
+legacy incomplete generation metadata, so they are regression fixtures rather
+than definitive training data. Fresh LiveCodeBench collection will use the
+strict v2 conversion path and must contain only `complete_v2` outcomes.
+
 ## 13. Success criteria
 
 The project succeeds scientifically if it produces a clear answer, including a
@@ -373,4 +400,3 @@ A deployment-quality result additionally requires:
 - router overhead small relative to the savings;
 - safe fallback under missing inputs or distribution shift;
 - periodic recalibration and drift monitoring.
-

@@ -9,6 +9,17 @@ Research design documents:
 - [`docs/prompt_router_from_scratch_plan.md`](docs/prompt_router_from_scratch_plan.md): clean-slate plan for the original prompt-only local-versus-flagship router.
 - [`docs/hybrid_code_router_plan.md`](docs/hybrid_code_router_plan.md): two-stage prompt router plus verifier-aware escalation system.
 
+The benchmark-neutral Stage 1 outcome dataset can be smoke-tested entirely
+from cached artifacts:
+
+```bash
+HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 \
+  uv run python scripts/27_export_model_outcomes.py
+```
+
+See `data/model_outcomes/mbpp_cached_smoke/manifest.json` for split counts,
+provenance status, and artifact checksums.
+
 ## Prospective publication study (v2)
 
 The stronger, publication-oriented study is specified in

@@ -1,0 +1,39 @@
+{
+  "benchmarks": [
+    "mbpp_sanitized_continuity"
+  ],
+  "complete_v2_outcomes": 0,
+  "legacy_incomplete_outcomes": 100,
+  "models": [
+    "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "Qwen/Qwen3.5-9B"
+  ],
+  "n_outcomes": 100,
+  "n_targets": 100,
+  "n_tasks": 50,
+  "schema_version": "model-outcome-dataset-v1",
+  "source_description": "Cached MBPP infrastructure smoke; fixed one-test evaluation reserve; legacy incomplete generation provenance; not paper training data.",
+  "splits": {
+    "calibration": {
+      "outcomes": 12,
+      "outcomes_sha256": "b3c8d8b9a295301e410956951e594ea68eaaba744eb94eeb145742f9c676af49",
+      "targets": 12,
+      "targets_sha256": "26df4ac9815c49a7e3700abdc08e5c04de2a9ce1e2459b9f9a42edb3f5dd2600",
+      "tasks": 6
+    },
+    "test": {
+      "outcomes": 16,
+      "outcomes_sha256": "afbf2e6214cf36e12232d63b188d06dd44579d1ab745e615f3e03fa790c45820",
+      "targets": 16,
+      "targets_sha256": "965bd2389f5435cff99b38032dd18bd7a30a16b8c1dce9e2759eea056902859b",
+      "tasks": 8
+    },
+    "train": {
+      "outcomes": 72,
+      "outcomes_sha256": "ebd17768639789983a036b6075b1cc46ea526e0740ca11d0cd477ea4d93f49e3",
+      "targets": 72,
+      "targets_sha256": "d8e83cf63af816bd5bf1402e44a60e5aa4414707acddc7c3055e322acc04512f",
+      "tasks": 36
+    }
+  }
+}
